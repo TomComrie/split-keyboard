@@ -1,0 +1,379 @@
+"""Create the main-board PCB with every key part placed from the KLE layout.
+
+Usage (repository root, KiCad's Python):
+    & "C:\\Program Files\\KiCad\\10.0\\bin\\python.exe" tools/pcbgen/place_main.py left
+    & "C:\\Program Files\\KiCad\\10.0\\bin\\python.exe" tools/pcbgen/place_main.py right
+
+Reads pcb/main-<side>/main-<side>.kicad_sch (via a kicad-cli netlist export),
+layouts/layout-<side>.json and layouts/features.json, and writes
+pcb/main-<side>/main-<side>.kicad_pcb.
+
+Placed: switches (hot-swap sockets on the back), key diodes, reverse-mount LEDs
+and their capacitors, the encoder, the board outline and mounting holes.
+Everything else is parked in rows beside the board for hand placement.
+Footprints carry the schematic symbol paths, so "Update PCB from Schematic"
+recognises them.
+"""
+import json
+import math
+import os
+import re
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+
+import pcbnew
+
+REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+KICAD = r"C:\Program Files\KiCad\10.0"
+FP_ROOT = os.path.join(KICAD, "share", "kicad", "footprints")
+PCM_ROOT = os.path.join(os.path.expanduser("~"), "Documents", "KiCad", "10.0", "3rdparty", "footprints")
+U = 19.05                      # key unit, mm
+ORIGIN = (40.0, 70.0)          # board position of KLE (0, 0), mm
+MIRROR_X = 11.5                # features.json mirror axis, key units
+
+# Offsets in the switch footprint's own frame (mm). In that frame the hot-swap
+# socket sits north and the switch LED window south; the switch is turned 180
+# degrees on the board so the LED ends up at the top of each key (north-facing).
+LED_OFFSET = (0.0, 4.7)
+DIODE_OFFSET = (-5.9, 3.6)     # stood vertically between the alignment-peg hole and the key edge
+CAP_OFFSET = (4.6, 4.7)       # stood vertically, clear of the LED pads (which reach x = 3.4)
+
+
+def mm(x, y):
+    return pcbnew.VECTOR2I_MM(x, y)
+
+
+def rotate(x, y, deg):
+    """Rotate a local offset counter-clockwise on screen (KiCad convention, y down)."""
+    t = math.radians(deg)
+    return x * math.cos(t) + y * math.sin(t), -x * math.sin(t) + y * math.cos(t)
+
+
+def footprint_lib_dir(lib):
+    if lib == "keyboard":
+        return os.path.join(REPO, "pcb", "lib", "keyboard.pretty")
+    if lib.startswith("PCM_"):
+        for d in os.listdir(PCM_ROOT):
+            p = os.path.join(PCM_ROOT, d, lib[4:] + ".pretty")
+            if os.path.isdir(p):
+                return p
+    return os.path.join(FP_ROOT, lib + ".pretty")
+
+
+def kle_keys(path):
+    """(row, col) -> (centre_x_mm, centre_y_mm, kicad_angle)."""
+    out = {}
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    r = 0.0
+    for row in data:
+        if not isinstance(row, list):
+            continue
+        p, label = row[0], row[1]
+        if "r" in p:
+            r = float(p["r"])
+        rx, ry = float(p.get("rx", 0)), float(p.get("ry", 0))
+        x, y = rx + float(p.get("x", 0)), ry + float(p.get("y", 0))
+        w, h = float(p.get("w", 1)), float(p.get("h", 1))
+        cx, cy = x + w / 2, y + h / 2
+        t = math.radians(r)  # KLE: clockwise on screen about (rx, ry)
+        dx, dy = cx - rx, cy - ry
+        cx, cy = rx + dx * math.cos(t) - dy * math.sin(t), ry + dx * math.sin(t) + dy * math.cos(t)
+        rc = tuple(int(v) for v in label.split("\n")[3].split(","))
+        out[rc] = (ORIGIN[0] + cx * U, ORIGIN[1] + cy * U, -r)
+    return out
+
+
+def hull(points):
+    pts = sorted(set(points))
+    def cross(o, a, b):
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+    lower, upper = [], []
+    for p in pts:
+        while len(lower) >= 2 and cross(lower[-2], lower[-1], p) <= 0:
+            lower.pop()
+        lower.append(p)
+    for p in reversed(pts):
+        while len(upper) >= 2 and cross(upper[-2], upper[-1], p) <= 0:
+            upper.pop()
+        upper.append(p)
+    return lower[:-1] + upper[:-1]
+
+
+def poly(points):
+    chain = pcbnew.SHAPE_LINE_CHAIN()
+    for x, y in points:
+        chain.Append(pcbnew.VECTOR2I(int(x * 1e6), int(y * 1e6)))
+    chain.SetClosed(True)
+    ps = pcbnew.SHAPE_POLY_SET()
+    ps.AddOutline(chain)
+    return ps
+
+
+def rect_pts(x, y, w, h):
+    return [(x, y), (x + w, y), (x + w, y + h), (x, y + h)]
+
+
+def main(side):
+    proj = os.path.join(REPO, "pcb", "main-" + side)
+    sch = os.path.join(proj, "main-%s.kicad_sch" % side)
+    netxml = os.path.join(proj, "main-%s.net.xml" % side)
+    subprocess.run([os.path.join(KICAD, "bin", "kicad-cli.exe"), "sch", "export", "netlist",
+                    "--format", "kicadxml", "--output", netxml, sch], check=True, capture_output=True)
+    root = ET.parse(netxml).getroot()
+    os.remove(netxml)
+
+    board = pcbnew.BOARD()
+    ds = board.GetDesignSettings()
+    ds.SetBoardThickness(pcbnew.FromMM(1.6))
+    ds.m_CopperEdgeClearance = pcbnew.FromMM(0.2)  # see the .kicad_dru: 0.3 mm except LED cut-outs
+
+    nets, pin_net = {}, {}
+    for n in root.iter("net"):
+        name = n.get("name")
+        ni = pcbnew.NETINFO_ITEM(board, name)
+        board.Add(ni)
+        nets[name] = ni
+        for node in n.iter("node"):
+            pin_net[(node.get("ref"), node.get("pin"))] = ni
+
+    comps = {}
+    for c in root.iter("comp"):
+        fields = {f.get("name"): (f.text or "") for f in c.iter("field")}
+        comps[c.get("ref")] = dict(fp=(c.findtext("footprint") or "").strip(), value=c.findtext("value") or "",
+                                   tstamp=(c.findtext("tstamps") or "").split()[0], fields=fields)
+
+    def make(ref):
+        info = comps[ref]
+        lib, name = info["fp"].split(":", 1)
+        fp = pcbnew.FootprintLoad(footprint_lib_dir(lib), name)
+        if fp is None:
+            raise SystemExit("cannot load footprint %s for %s" % (info["fp"], ref))
+        fp.SetReference(ref)
+        fp.SetValue(info["value"])
+        fp.SetPath(pcbnew.KIID_PATH("/" + info["tstamp"]))
+        for pad in fp.Pads():
+            ni = pin_net.get((ref, pad.GetNumber()))
+            if ni is not None:
+                pad.SetNet(ni)
+        return fp
+
+    def put(fp, x, y, angle, back=False, centred=False):
+        board.Add(fp)  # must be on the board before flipping (needs the layer stack)
+        fp.SetPosition(mm(x, y))
+        fp.SetOrientationDegrees(angle)
+        if back:
+            fp.Flip(fp.GetPosition(), pcbnew.FLIP_DIRECTION_LEFT_RIGHT)
+            fp.SetOrientationDegrees(angle)
+        if centred:
+            # Many footprints are anchored at pin 1, not their middle: shift so the body centre lands on (x, y)
+            c = fp.GetBoundingBox(False).GetCenter()
+            fp.Move(pcbnew.VECTOR2I(mm(x, y).x - c.x, mm(x, y).y - c.y))
+
+    keys = kle_keys(os.path.join(REPO, "layouts", "layout-%s.json" % side))
+    placed = set()
+    outline_pts = []
+
+    # ---- keys: switch, diode, LED, LED capacitor ----
+    sw_refs = sorted((r for r in comps if re.fullmatch(r"SW\d+", r)), key=lambda r: int(r[2:]))
+    for ref in sw_refs:
+        n = int(ref[2:])
+        rc = tuple(int(v) for v in comps[ref]["fields"]["Matrix"].split(","))
+        cx, cy, ang = keys[rc]
+        sw_ang = ang + 180
+        put(make(ref), cx, cy, sw_ang)
+        for part, off, back in (("D%d" % n, DIODE_OFFSET, True), ("LED%d" % n, LED_OFFSET, True),
+                                ("C%d" % (10 + n), CAP_OFFSET, True)):
+            ox, oy = rotate(off[0], off[1], sw_ang)
+            put(make(part), cx + ox, cy + oy, sw_ang + (0 if part.startswith("LED") else 90), back)
+            placed.add(part)
+        placed.add(ref)
+        for kx, ky in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+            ox, oy = rotate(kx * U / 2, ky * U / 2, ang)
+            outline_pts.append((cx + ox, cy + oy))
+
+    # ---- features (left coordinates, mirrored for the right half) ----
+    with open(os.path.join(REPO, "layouts", "features.json"), encoding="utf-8") as f:
+        feat = json.load(f)
+
+    def to_mm(x, y):
+        return ORIGIN[0] + x * U, ORIGIN[1] + y * U
+
+    def feature_rect(item):
+        x, w = item["x"], item["w"]
+        if side == "right":
+            x = MIRROR_X - x - w
+        return to_mm(x, item["y"]) + (w * U, item["h"] * U)
+
+    enc = next(f for f in feat["features"] if f["type"] == "encoder")
+    ex = enc["cx"] if side == "left" else MIRROR_X - enc["cx"]
+    exm, eym = to_mm(ex, enc["cy"])
+    put(make("SW_ENC"), exm, eym, 0, centred=True)
+    placed.add("SW_ENC")
+    put(make("D_ENC"), exm, eym - 9.0, 0, back=True)
+    placed.add("D_ENC")
+    for a in range(0, 360, 30):
+        outline_pts.append((exm + 12 * math.cos(math.radians(a)), eym + 12 * math.sin(math.radians(a))))
+
+    # ---- outline: keys + encoder hull, plus the screen, core module and power module areas ----
+    margin = 1.0
+    grown = []
+    for x, y in hull(outline_pts):
+        for a in range(0, 360, 45):
+            grown.append((x + margin * math.cos(math.radians(a)), y + margin * math.sin(math.radians(a))))
+    shape = poly(hull(grown))
+    screen = next(f for f in feat["features"] if f["type"] == "screen")
+    sx, sy, sw, sh = feature_rect(screen)
+    extra = [rect_pts(sx - 2, sy - 2, sw + 4, sh + 4)]
+    # Power module tab: from the back edge (USB, switch, charger) down into the key area, so it joins the board
+    tab = feature_rect(dict(x=6.95, y=-2.55, w=1.75, h=3.2))
+    extra.append(rect_pts(*tab))
+    core_zone = (8.2, -0.4, 2.45, 1.7)  # key units: above the screen, inner edge
+    cz = feature_rect(dict(x=core_zone[0], y=core_zone[1], w=core_zone[2], h=core_zone[3]))
+    extra.append(rect_pts(*cz))
+    for pts in extra:
+        shape.BooleanAdd(poly(pts))
+    # Round every corner: close (rounds inside corners) then open (rounds outside corners), radius 3 mm
+    r = pcbnew.FromMM(3)
+    rnd = pcbnew.CORNER_STRATEGY_ROUND_ALL_CORNERS
+    err = pcbnew.FromMM(0.02)
+    shape.Inflate(r, rnd, err)        # closing: rounds inside corners (radius 3 mm)
+    shape.Inflate(-r, rnd, err)
+    r2 = pcbnew.FromMM(1)
+    shape.Inflate(-r2, rnd, err)      # opening: rounds outside corners (radius 1 mm) without eroding narrow areas
+    shape.Inflate(r2, rnd, err)
+    if shape.OutlineCount() != 1:
+        raise SystemExit("board outline is in %d pieces" % shape.OutlineCount())
+    edge = pcbnew.PCB_SHAPE(board)
+    edge.SetShape(pcbnew.SHAPE_T_POLY)
+    edge.SetPolyShape(shape)
+    edge.SetLayer(pcbnew.Edge_Cuts)
+    edge.SetWidth(pcbnew.FromMM(0.1))
+    edge.SetFilled(False)
+    board.Add(edge)
+
+    # ---- module sockets in their zones ----
+    czx, czy, czw, czh = cz
+    put(make("J_CORE_A"), czx + czw / 2, czy + 7, 90, centred=True)
+    put(make("J_CORE_B"), czx + czw / 2, czy + czh - 7, 90, centred=True)
+    pz = next(c for c in feat["components"] if c["id"] == "power")
+    px, py, pw, ph = feature_rect(pz)
+    put(make("J_PWR"), px + pw / 2, py + ph / 2, 90, centred=True)
+    placed.update({"J_CORE_A", "J_CORE_B", "J_PWR"})
+
+    # ---- module mounting holes (2 per module) ----
+    tx, ty, tw, th = tab
+    module_holes = [(czx + 3, czy + czh / 2), (czx + czw - 3, czy + czh / 2), (tx + 4, ty + th * 0.5), (tx + tw - 4, ty + th * 0.5)]
+    hole_refs = sorted((r for r in comps if re.fullmatch(r"H\d+", r)), key=lambda r: int(r[1:]))
+    for ref, (hx, hy) in zip(hole_refs, module_holes):
+        put(make(ref), hx, hy, 0)
+        placed.add(ref)
+
+    # ---- remaining parts: shelf-packed on the underside, in zones (key units, left coordinates) ----
+    ZONES = [
+        # zone rect (x, y, w, h), parts (regex)
+        ((7.0, -0.55, 1.65, 1.05), r"J_FADER"),                                    # next to the fader module, in the power tab
+        ((8.35, 1.45, 2.15, 3.0), r"J_DISP|J_AUDIO|U[1235]|R\d+|C[1-6]|Q1|J_QWIIC|J_SINT|U4|D_BZ|SW_RST"),  # under the screen
+        ((3.05, 5.85, 1.9, 0.85), r"BZ1|J_TOGGLE|J_LRA"),                          # gap below the Z-B row
+    ]
+    rest = [r for r in comps if r not in placed and not r.startswith("#")]
+    parked = []
+    for (zx, zy, zw, zh), pattern in ZONES:
+        zr = feature_rect(dict(x=zx, y=zy, w=zw, h=zh))
+        x0, y0, x1, y1 = zr[0], zr[1], zr[0] + zr[2], zr[1] + zr[3]
+        members = [r for r in rest if re.fullmatch(pattern, r) and r not in placed]
+        members.sort(key=lambda r: 0 if r.startswith("J") or r.startswith("U") else 1)
+        x, y, row_h = x0, y0, 0
+        for ref in members:
+            fp = make(ref)
+            put(fp, 0, 0, 0, back=True)
+            bb = fp.GetBoundingBox(False)
+            w, h = pcbnew.ToMM(bb.GetWidth()) + 1.0, pcbnew.ToMM(bb.GetHeight()) + 1.0
+            if x + w > x1 and x > x0:
+                x, y, row_h = x0, y + row_h, 0
+            if y + h > y1:
+                board.Remove(fp)
+                parked.append(ref)
+                continue
+            c = fp.GetBoundingBox(False).GetCenter()
+            fp.Move(pcbnew.VECTOR2I(mm(x + w / 2, y + h / 2).x - c.x, mm(x + w / 2, y + h / 2).y - c.y))
+            placed.add(ref)
+            x += w
+            row_h = max(row_h, h)
+
+    # ---- case mounting holes: largest free gaps inside the outline ----
+    keepouts = []   # physical extent of each part: its courtyards (front and back)
+    for fp in board.GetFootprints():
+        for layer in (pcbnew.F_CrtYd, pcbnew.B_CrtYd):
+            crt = fp.GetCourtyard(layer)
+            if crt.OutlineCount():
+                bb = crt.BBox()
+                keepouts.append((pcbnew.ToMM(bb.GetLeft()), pcbnew.ToMM(bb.GetTop()), pcbnew.ToMM(bb.GetRight()), pcbnew.ToMM(bb.GetBottom())))
+    bbox = shape.BBox()
+    bx0, by0 = pcbnew.ToMM(bbox.GetX()), pcbnew.ToMM(bbox.GetY())
+    bx1, by1 = bx0 + pcbnew.ToMM(bbox.GetWidth()), by0 + pcbnew.ToMM(bbox.GetHeight())
+    ol = shape.Outline(0)
+    segs = [(pcbnew.ToMM(ol.CPoint(i).x), pcbnew.ToMM(ol.CPoint(i).y),
+             pcbnew.ToMM(ol.CPoint((i + 1) % ol.PointCount()).x), pcbnew.ToMM(ol.CPoint((i + 1) % ol.PointCount()).y))
+            for i in range(ol.PointCount())]
+
+    def edge_dist(px, py):
+        best = 1e9
+        for ax, ay, bx, by in segs:
+            dx, dy = bx - ax, by - ay
+            t = max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy or 1e-9)))
+            best = min(best, math.hypot(px - ax - t * dx, py - ay - t * dy))
+        return best
+
+    cands = []
+    yy = by0
+    while yy < by1:
+        xx = bx0
+        while xx < bx1:
+            p = pcbnew.VECTOR2I(int(xx * 1e6), int(yy * 1e6))
+            if shape.Contains(p) and edge_dist(xx, yy) >= 3.5:
+                d = min(math.hypot(max(k[0] - xx, 0, xx - k[2]), max(k[1] - yy, 0, yy - k[3])) for k in keepouts)
+                if d >= 2.6:   # M2 pad radius 2.2 mm + 0.4 mm
+                    cands.append((xx, yy))
+            xx += 1.0
+        yy += 1.0
+    chosen = []
+    for ref in hole_refs[len(module_holes):]:
+        if not cands:
+            parked.append(ref)
+            continue
+        pick = max(cands, key=lambda p: min([((p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2) for q in chosen] or [1e9]))
+        chosen.append(pick)
+        put(make(ref), pick[0], pick[1], 0)
+        placed.add(ref)
+        cands = [p for p in cands if (p[0] - pick[0]) ** 2 + (p[1] - pick[1]) ** 2 > 8 ** 2]
+
+    # ---- anything that didn't fit: parked beside the board ----
+    x, y, row_h = bx1 + 40, by0, 0
+    for ref in parked:
+        fp = make(ref)
+        put(fp, x, y, 0)
+        x += 15    # Project-level design rules (KiCad keeps these in the .kicad_pro, not the board file)
+    pro_path = os.path.join(proj, "main-%s.kicad_pro" % side)
+    with open(pro_path, encoding="utf-8") as f:
+        pro = json.load(f)
+    rules = pro.setdefault("board", {}).setdefault("design_settings", {}).setdefault("rules", {})
+    rules.update({"min_copper_edge_clearance": 0.2,  # 0.3 everywhere except LED cut-outs, via the .kicad_dru "min_clearance": 0.2, "min_track_width": 0.2,
+                  "min_via_diameter": 0.6, "min_through_hole_diameter": 0.3})
+    with open(pro_path, "w", encoding="utf-8") as f:
+        json.dump(pro, f, indent=2)
+
+    out = os.path.join(proj, "main-%s.kicad_pcb" % side)
+    board.Save(out)
+    with open(out, encoding="utf-8") as f:   # bigger drawing sheet so the board and parked parts fit inside the frame
+        txt = f.read()
+    with open(out, "w", encoding="utf-8", newline="\n") as f:
+        f.write(re.sub(r'\(paper "[^"]*"\)', '(paper "A2")', txt, count=1))
+    print("wrote %s: %d footprints, %d placed on the board, %d parked%s"
+          % (os.path.relpath(out, REPO), len(board.GetFootprints()), len(placed), len(parked),
+             (" (" + ", ".join(parked) + ")") if parked else ""))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1] if len(sys.argv) > 1 else "left")

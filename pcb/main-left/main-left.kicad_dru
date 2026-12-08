@@ -1,0 +1,7 @@
+(version 1)
+
+# JLCPCB copper-to-edge is 0.3 mm. The reverse-mount LED footprint's pads sit 0.25 mm from its own
+# cut-out, so the board-wide floor is 0.2 mm and this rule restores 0.3 mm everywhere else.
+(rule "Board edge clearance (except LED cut-outs)"
+	(constraint edge_clearance (min 0.3mm))
+	(condition "A.Parent.Reference != 'LED*' && B.Parent.Reference != 'LED*'"))

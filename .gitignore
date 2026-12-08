@@ -1,0 +1,24 @@
+# KiCad backups and caches
+*-backups/
+*.bak
+*.bck
+*.kicad_pcb-bak
+*.kicad_sch-bak
+_autosave-*
+*.lck
+fp-info-cache
+*.kicad_prl
+
+# Fabrication outputs (regenerate per release)
+**/production/
+**/gerbers/
+*.zip
+
+# 3D print slicer output
+*.gcode
+*.3mf.bak
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
