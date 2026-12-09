@@ -68,7 +68,7 @@ Travel-mode detection: the halves are mirror images and stack mirrored, so each 
 | Fader controller interrupt (faders handled by an STM32 over I2C) | 1 |
 | USB VBUS sense, CC sense (ADC) | 1 + 2 |
 | Display backlight PWM, buzzer PWM | 2 |
-| **Direct GPIO total** | **~28 of the E73's 43 I/O pads** |
+| **Direct GPIO total** | **~28 (pin assignment in docs/architecture.md, 3 spare)** |
 | On a TCA9555 I2C GPIO expander (main board) | Toggles x4, display reset, touch reset, LED rail enable, charge status, power-good, fuel-gauge alert, Hall sensor |
 
 ADC use: 2 of the nRF52840's 8 analog inputs. The pin assignment is in docs/architecture.md.
