@@ -21,7 +21,8 @@ A wireless, split, column-staggered mechanical keyboard with motorized faders, t
 | Thumb keys | `\`, Lower, Space (15 deg), Del (30 deg) | Raise, Enter, Backspace (15 deg), Space (30 deg) |
 | Thumb knob | EC11 encoder with push, short shaft | EC11 encoder with push, short shaft |
 | Screen | 2.4" portrait IPS touchscreen | 2.4" portrait IPS touchscreen |
-| Back edge | 2 motorized 60 mm faders, side by side | 2 motorized 60 mm faders, side by side |
+| Back edge | 2 motorized 60 mm faders, side by side; power switch | 2 motorized 60 mm faders, side by side; power switch, USB-C host and passthrough |
+| Inner edge, below the screen | USB-C host and passthrough, 3.5 mm TRRS, mini-XLR | (same outline, no ports) |
 
 Keys not given a physical position (AltGr, Menu, Scroll Lock, Pause, right Ctrl, media, Bluetooth profile, RGB and bootloader controls) go on firmware layers.
 
@@ -105,7 +106,8 @@ On USB the firmware caps total LED current from the advertised USB-C current (ab
 ### Mechanical
 
 - Construction: flat PCB, sculpting done by the keycaps (option A).
-- Case: 3D-printed, flat bottom for back-to-back stacking, about 16 mm deep at the front and ~34 mm at the back to house the fader bodies.
+- Case: 3D-printed, flat bottom for back-to-back stacking, about 19 mm deep at the front and ~34 mm at the back to house the fader bodies.
+- Cross brace: an X of 8 mm wide, 3 mm deep ribs in the case floor, running corner to corner under the battery for stiffness. Six of the eight PCB mounting holes sit on its arms (screw bosses), clear of the battery. Wrist rests will make up the extra height at the desk.
 - Plate: printed or 1.5 mm aluminium, 14 mm switch cutouts.
 - Magnets in 4 mirrored corners, opposite polarity on each half. Rubber feet offset so they don't collide when stacked.
 - Optional removable magnetic tent legs and palm rests.
@@ -126,7 +128,7 @@ On USB the firmware caps total LED current from the advertised USB-C current (ab
    - Confirm exact fader dimensions and depth (also check the Bourns PSL low-profile series) and the E73 pin table.
 2. **Schematic** (KiCad, hierarchical sheets): power and USB, MCU, matrix and LEDs, display and touch, faders and motor drive, sensors and feedback, expander and toggles.
 3. **PCB layout**: place switches with kbplacer from the KLE files, then MCU and antenna keep-out, USB, power, fader drive; route USB first, then power, then matrix; ground pours; DRC.
-4. **Fabrication**: JLCPCB, 2-layer 1.6 mm, 5 of each half. Hand assembly with an interactive HTML BOM.
+4. **Fabrication**: JLCPCB, 2-layer 1.6 mm, 5 of each half, plus a stencil. Every SMD part except the USB-C ports sits on the underside, so it can all be pasted and reflowed in one pass on a hot plate; the passives and SOT-23 parts use hand-solder (long) pads for touch-up with an iron. The QFN/DFN parts (charger, fuel gauge, passthrough controller) need paste and hot air or the hot plate. Interactive HTML BOM for placement.
 5. **Case and plate**: export STEP from KiCad, model the case around it, print and test-fit.
 6. **Firmware**: ZMK config and keymap, then custom modules for the touchscreen UI and gestures, fader control and sensors.
 7. **Host helper app** to keep the motorized faders in sync with system and per-app volume.

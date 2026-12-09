@@ -4,6 +4,9 @@ Each half is one KiCad 10 project, `pcb/main-left` and `pcb/main-right`, generat
 
 ## Style
 
+Passives (0603 and up) and SOT-23 parts use KiCad's hand-solder pad variants, which leave room for an iron tip.
+
+
 The schematics use a "label per pin" style: every symbol pin has a short wire and a global label with its net name, and parts are grouped by function with a heading. Two pins with the same label are connected. Every pin is either assigned a net or carries an explicit no-connect flag; the generator refuses to write a board with an unassigned pin.
 
 ## Regenerating
@@ -31,7 +34,7 @@ Open items:
 - Confirm the charger resistor constants (ISET, ILIM, TMR) and the FE1.1s pins against the current datasheet revisions.
 - Mini-XLR pinout for your headphones.
 - Re-sequence the LED chain to suit the routing.
-- Check the USB-C receptacles' mouth sits flush with the back edge once the case is modelled.
+- Check the USB-C receptacles' mouths sit flush with the board edge once the case is modelled.
 
 ## Design review
 

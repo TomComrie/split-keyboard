@@ -6,7 +6,11 @@
     {"type": "fader",   "mirror": true,  "layer": "top", "x": 1.2,  "y": -1.1, "w": 5.6, "h": 0.95, "label": "Fader 2"},
     {"type": "toggles", "mirror": false, "layer": "top", "x": 0,    "y": 0.5,  "w": 1,   "h": 5.25, "count": 4, "label": "Toggles"},
     {"type": "screen",  "mirror": true,  "layer": "top", "x": 8.3, "y": 1.35, "w": 2.25, "h": 3.2, "label": "2.4in touchscreen"},
-    {"type": "encoder", "mirror": true,  "layer": "top", "cx": 9.539, "cy": 7.559, "r": 0.45, "label": "Knob"}
+    {"type": "encoder", "mirror": true,  "layer": "top", "cx": 9.539, "cy": 7.559, "r": 0.45, "label": "Knob"},
+    {"type": "ports",   "mirror": false, "layer": "top", "x": 9.3,  "y": 4.4,  "w": 1.35, "h": 3.15, "label": "Inner-edge ports (left): USB-C host and passthrough, 3.5 mm, mini-XLR. The outline extension is mirrored on the right so the halves still stack"},
+    {"type": "brace",   "mirror": true,  "layer": "under", "width": 8, "depth": 3,
+     "arms": [[0.3, -1.9, 9.6, 7.6], [8.4, -2.0, 0.4, 6.4]],
+     "label": "Cross brace in the case floor, under the battery; screw bosses at mounting holes along the arms"}
   ],
   "components": [
     {"id": "usb",     "mirror": true, "x": 7.15, "y": -2.45, "w": 0.48, "h": 0.4,  "label": "USB-C"},

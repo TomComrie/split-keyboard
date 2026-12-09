@@ -227,13 +227,17 @@ class Board:
             raise ValueError("duplicate reference " + ref)
         self.refs.add(ref)
 
+    # Hand-solder pad variants throughout: longer pads leave room for the iron tip
     def R(self, ref, value, a, b, size="0603", **f):
-        fp = {"0603": "Resistor_SMD:R_0603_1608Metric", "0805": "Resistor_SMD:R_0805_2012Metric"}[size]
+        fp = {"0603": "Resistor_SMD:R_0603_1608Metric_Pad0.98x0.95mm_HandSolder",
+              "0805": "Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder"}[size]
         self.add("Device:R", ref, value, fp, {"1": a, "2": b}, **f)
 
     def C(self, ref, value, a, b, size="0603", **f):
-        fp = {"0603": "Capacitor_SMD:C_0603_1608Metric", "0805": "Capacitor_SMD:C_0805_2012Metric",
-              "1206": "Capacitor_SMD:C_1206_3216Metric", "1210": "Capacitor_SMD:C_1210_3225Metric"}[size]
+        fp = {"0603": "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder",
+              "0805": "Capacitor_SMD:C_0805_2012Metric_Pad1.18x1.45mm_HandSolder",
+              "1206": "Capacitor_SMD:C_1206_3216Metric_Pad1.33x1.80mm_HandSolder",
+              "1210": "Capacitor_SMD:C_1210_3225Metric_Pad1.33x2.70mm_HandSolder"}[size]
         self.add("Device:C", ref, value, fp, {"1": a, "2": b}, **f)
 
     def note(self, text):

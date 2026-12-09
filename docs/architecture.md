@@ -7,10 +7,10 @@ The design started modular (separate power, core, fader, audio, display and togg
 | Block | Part numbers | On | Where on the board |
 |---|---|---|---|
 | Keys, LEDs, matrix, expander, haptics, buzzer, Hall sensor | below 100 | Both | Keys across the board; small parts under the screen and in the gap below the Z-B row |
-| Power/USB: USB-C host and passthrough, hub, charger, fuel gauge, 3.3 V regulator, LED rail | 200s | Both | Back-edge tab (ports and power switch on the edge, parts underneath) |
+| Power/USB: USB-C host and passthrough, hub, charger, fuel gauge, 3.3 V regulator, LED rail | 200s | Both | Left: USB-C ports on the inner edge below the screen, USB parts beside them underneath; power switch and battery connector on the back-edge tab. Right: ports and switch on the back-edge tab |
 | Core: nRF52840 module, SWD, reset | 300s | Both | Inner edge above the screen (antenna at the board edge) |
 | Faders: 2 x motorized fader, STM32G031, motor driver, 10 V boost, touch sense | 400s | Both | Faders on top of the back band; electronics underneath |
-| Audio: BM83 Bluetooth audio, PCM2912A USB audio, selector, headphone amp, jacks | 500s | Left | Jacks in the outer back corner; parts under the fader band and toggle strip |
+| Audio: BM83 Bluetooth audio, PCM2912A USB audio, selector, headphone amp, jacks | 500s | Left | Jacks on the inner edge with the USB-C ports; BM83 at the outer edge (its antenna well away from the nRF52840's), other parts under the screen and fader band |
 | Display: panel and touch FPC sockets, backlight driver | 600s | Both | Under the screen |
 | Toggles: 4 sub-miniature toggles | 700s | Left | Outer strip |
 
@@ -60,7 +60,7 @@ Display SPI on P0.13/P0.15/P0.17/P0.20, backlight PWM P0.22, LED data P0.24, shi
 |---|---|
 | Host and passthrough USB | GCT USB4105-GF-A USB-C receptacles (through-hole shell legs) |
 | Battery | Molex Micro-Fit 3.0, 3-circuit, positive latch |
-| Headset (left) | 3.5 mm TRRS jack (CTIA) and mini-XLR TA4 socket (panel-mounted, wired to the board) |
+| Headset (left) | 3.5 mm TRRS jack (CTIA) on the inner edge, and a mini-XLR TA4 socket panel-mounted in the case wall beside it, wired to a header |
 | Display panel and touch | FPC sockets to suit the chosen panel |
 | Expansion | Qwiic / STEMMA QT (JST SH 4-pin) for sensor breakouts |
 | Debug | 10-pin Cortex SWD headers (1.27 mm) for the nRF52840 and each STM32 |

@@ -33,9 +33,9 @@ schgen.FP_DEFAULTS.update({
 })
 
 # Common footprints
-SOT23 = "Package_TO_SOT_SMD:SOT-23"
-SOT235 = "Package_TO_SOT_SMD:SOT-23-5"
-SOT236 = "Package_TO_SOT_SMD:SOT-23-6"
+SOT23 = "Package_TO_SOT_SMD:SOT-23_Handsoldering"     # hand-solder pad variants
+SOT235 = "Package_TO_SOT_SMD:SOT-23-5_HandSoldering"
+SOT236 = "Package_TO_SOT_SMD:SOT-23-6_Handsoldering"
 MH = "MountingHole:MountingHole_2.2mm_M2_Pad_Via"
 TP = "TestPoint:TestPoint_Pad_D1.5mm"
 HDR127 = "Connector_PinHeader_1.27mm:PinHeader_2x%02d_P1.27mm_Vertical"
@@ -126,9 +126,9 @@ def power():
     b.R("R4", "10k", "CC2", "CC2_SENSE")
     b.C("C1", "10nF", "CC1_SENSE", "GND")
     b.C("C2", "10nF", "CC2_SENSE", "GND")
-    b.add("Device:FerriteBead", "FB2", "600R@100MHz", "Inductor_SMD:L_0603_1608Metric", {"1": "VBUS", "2": "VBUS_SENSE"})
+    b.add("Device:FerriteBead", "FB2", "600R@100MHz", "Inductor_SMD:L_0603_1608Metric_Pad1.05x0.95mm_HandSolder", {"1": "VBUS", "2": "VBUS_SENSE"})
     b.C("C21", "1uF", "VBUS_SENSE", "GND")
-    b.add("Device:FerriteBead", "FB1", "600R@100MHz", "Inductor_SMD:L_0603_1608Metric", {"1": "VBUS", "2": "VBUS_AUD"})
+    b.add("Device:FerriteBead", "FB1", "600R@100MHz", "Inductor_SMD:L_0603_1608Metric_Pad1.05x0.95mm_HandSolder", {"1": "VBUS", "2": "VBUS_AUD"})
 
     b.group("USB 2.0 hub (FE1.1s, bus powered, verify against current datasheet)")
     b.add("keyboard:FE1.1S", "U5", "FE1.1S-BSOP28BCN", "",
@@ -378,7 +378,7 @@ def audio():
            "VCCR": "PCM_VCCR", "VOUTR": "USB_R", "MAMP": "PCM_VDD", "POWER": "GND", "PGND": "GND",
            "VCCP": "PCM_VCCP", "TEST1": "PCM_VDD", "TEST0": "GND", "#SSPND": "USB_ACTIVE",
            "MMUTE": "MIC_MUTE", "#REC": "PCM_REC", "#PLAY": "PCM_PLAY"}, LCSC="C475497")
-    b.add("Device:L", "L1", "1uH (<0.6R)", "Inductor_SMD:L_0805_2012Metric", {"1": "VBUS_AUD", "2": "PCM_VBUS"})
+    b.add("Device:L", "L1", "1uH (<0.6R)", "Inductor_SMD:L_0805_2012Metric_Pad1.05x1.20mm_HandSolder", {"1": "VBUS_AUD", "2": "PCM_VBUS"})
     b.C("C9", "1uF", "PCM_VBUS", "GND")
     b.R("R3", "22R", "AUD_DN", "PCM_DM")
     b.R("R4", "22R", "AUD_DP", "PCM_DP")

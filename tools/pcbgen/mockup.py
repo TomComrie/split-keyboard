@@ -19,7 +19,8 @@ from place_main import MIRROR_X, ORIGIN, REPO, U  # noqa: E402
 S = 3.0          # px per mm
 M = 40           # margin px
 STACK = {
-    "floor": 2.0, "battery": 8.0, "clear": 1.0, "socket": 2.0, "pcb": 1.6,
+    "floor": 2.0, "brace": 3.0, "battery": 8.0, "clear": 1.0,   # brace: rib depth under the battery (features.json)
+    "socket": 2.0, "pcb": 1.6,
     "plate_gap": 5.0, "keycap": 15.5,            # front, through the keys
     "underside": 3.0, "fader_body": 20.0, "panel": 2.0, "knob": 9.0,   # back, through the faders (verify PSM60 body)
 }
@@ -103,6 +104,18 @@ def main(side):
             label(r[0] + r[2] + 1, r[1] + r[3] / 2 + 1.5,
                   {"J201": "USB-C host", "J203": "USB-C passthrough", "SW201": "Power", "J502": "3.5 mm",
                    "J503": "Mini-XLR", "SW_ENC": "Encoder"}[ref], font_size="10", fill="#1d232a")
+    brace = next(f for f in feat["features"] if f["type"] == "brace")
+    for x0, y0, x1, y1 in brace["arms"]:
+        if side == "right":
+            x0, x1 = MIRROR_X - x0, MIRROR_X - x1
+        a(f"<line x1='{X(ORIGIN[0] + x0 * U):.1f}' y1='{Y(ORIGIN[1] + y0 * U):.1f}' x2='{X(ORIGIN[0] + x1 * U):.1f}' "
+          f"y2='{Y(ORIGIN[1] + y1 * U):.1f}' stroke='#5b6cb3' stroke-opacity='0.35' stroke-width='{brace['width'] * S:.1f}' "
+          "stroke-linecap='round'/>")
+    for fp in board.GetFootprints():
+        if fp.GetReference().startswith("H") and fp.GetReference()[1:].isdigit():
+            p = fp.GetPosition()
+            a(f"<circle cx='{X(pcbnew.ToMM(p.x)):.1f}' cy='{Y(pcbnew.ToMM(p.y)):.1f}' r='{2.2 * S:.1f}' fill='#ffffff' "
+              "stroke='#1d232a' stroke-width='1.2'/>")
     for r in faders:
         rect(r, fill="#2b3138", fill_opacity="0.8")
     label(faders[0][0] + 2, faders[0][1] + 5, "Faders 2 x PSM60 (on the board, top)", fill="#ffffff")
@@ -123,10 +136,12 @@ def main(side):
     a(f"<text x='{nx}' y='{ny}' font-size='14' font-weight='700'>Key</text>")
     for i, (col, txt) in enumerate((("#cfe8d4", "Main PCB"), ("#ffffff", "Switches (top)"), ("#d4537e", "Underside parts"),
                                     ("#c7cdd4", "Key LEDs/diodes/caps (underside)"), ("#f6d7a7", "Battery (under the PCB)"),
-                                    ("#1d232a", "Edge connectors, encoder (top)"))):
+                                    ("#1d232a", "Edge connectors, encoder (top)"),
+                                    ("#aeb6d9", "Cross brace (case floor, under the battery)"),
+                                    ("#ffffff", "Mounting holes / brace screw bosses (circles)"))):
         a(f"<rect x='{nx}' y='{ny + 12 + i * 18}' width='12' height='12' fill='{col}' stroke='#8a96a3'/>")
         a(f"<text x='{nx + 18}' y='{ny + 22 + i * 18}'>{txt}</text>")
-    cy0 = ny + 140
+    cy0 = ny + 176
     ok = not over_battery
     a(f"<text x='{nx}' y='{cy0}' font-size='14' font-weight='700' fill='{'#2f7d4a' if ok else '#a32d2d'}'>"
       f"{'Nothing over the battery' if ok else 'Underside parts over the battery'}</text>")
@@ -150,7 +165,8 @@ def main(side):
         return total
 
     s = STACK
-    front = column(M, [("Case floor", s["floor"], "#b9c0c8"), ("Battery", s["battery"], "#f6d7a7"),
+    front = column(M, [("Case floor", s["floor"], "#b9c0c8"), ("Cross brace", s["brace"], "#aeb6d9"),
+                       ("Battery", s["battery"], "#f6d7a7"),
                        ("Clearance", s["clear"], "#ffffff"), ("Hot-swap socket", s["socket"], "#9aa6b2"),
                        ("PCB", s["pcb"], "#2f7d4a"), ("PCB to plate", s["plate_gap"], "#ffffff"),
                        ("Switch + keycap", s["keycap"], "#e8eaed")], "Front (through the keys)")
