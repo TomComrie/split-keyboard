@@ -497,15 +497,9 @@ def main(side):
     b.note("COL2ROW matrix: columns driven by the 74HC595, rows read by the nRF52840 (pull-downs).")
     b.note("LED chain order here follows the matrix; re-order DIN/DOUT to suit the routing during layout.")
 
-    b.group("Module sockets and cable connectors")
-    conn(b, "J_PWR", "1.27mm 2x17 socket (pin 34 plugged)", SKT127 % 17, J_PWR_MAP, 17)
-    conn(b, "J_CORE_A", "1.27mm 2x11 socket (pin 22 plugged)", SKT127 % 11, J_CORE_A_MAP, 11)
-    conn(b, "J_CORE_B", "1.27mm 2x11 socket", SKT127 % 11, J_CORE_B_MAP, 11)
-    conn(b, "J_FADER", "Micro-Fit 3.0 2x5", MICROFIT[5], FADER_MAP, 5)
-    conn(b, "J_DISP", "Micro-Fit 3.0 2x8", MICROFIT[8], DISPLAY_MAP, 8)
-    conn(b, "J_AUDIO", "Micro-Fit 3.0 2x6", MICROFIT[6], AUDIO_MAP, 6)
-    if left:
-        conn(b, "J_TOGGLE", "Micro-Fit 3.0 2x3", MICROFIT[3], TOGGLE_MAP, 3)
+    b.note("Single board per half: the power, core, fader, display%s circuits are on this board (part numbers 200s-700s by block)."
+           % (", audio and toggle" if left else ""))
+    b.group("Expansion, reset, I2C pull-ups, mounting")
     b.add("Connector_Generic:Conn_01x04", "J_QWIIC", "Qwiic", "Connector_JST:JST_SH_SM04B-SRSS-TB_1x04-1MP_P1.00mm_Horizontal",
           {"Pin_1": "GND", "Pin_2": "+3V3", "Pin_3": "I2C_SDA", "Pin_4": "I2C_SCL"})
     b.add("Connector_Generic:Conn_01x03", "J_SINT", "Sensor interrupts", "Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical",
@@ -517,8 +511,8 @@ def main(side):
     b.R("R3", "10k", "+3V3", "FG_ALRT")
     b.R("R4", "10k", "+3V3", "INT_PROX")
     b.R("R5", "10k", "+3V3", "INT_ACCEL")
-    holes(b, "H", 10)
-    for n in ("+3V3", "GND", "VLED", "VSYS", "VBUS_AUD"):
+    holes(b, "H", 8)
+    for n in ("GND", "VBUS_RAW", "VBUS", "VSYS", "+BATT", "BATT_RAW", "VLED", "+10V") + (("VBUS_AUD",) if left else ()):
         b.flag(n)
 
     b.group("Column driver, I/O expander")
@@ -576,13 +570,33 @@ def main(side):
               {"DIN": "LED_D%d" % (i - 1), "DOUT": "LED_D%d" % i if i < len(keys) else NC,
                "VDD": "VLED", "VSS": "GND"})
         b.C("C%d" % (10 + i), "100nF", "VLED", "GND")
+
+    # Merge the former module circuits onto this board. Their inter-board connectors, mounting
+    # holes and power flags are dropped; nets with the same name join up directly.
+    merge(b, power, 200, "Power/USB", {"J_PWR", "H1", "H2"} | (set() if left else {"FB1"}))
+    merge(b, core, 300, "Core", {"J_CORE_A", "J_CORE_B", "H1", "H2"})
+    merge(b, fader, 400, "Faders", {"J1", "H1", "H2"})
+    merge(b, display, 600, "Display", {"J1", "H1", "H2"})
+    if left:
+        merge(b, audio, 500, "Audio", {"J1", "H1", "H2", "R18"})
+        merge(b, toggles, 700, "Toggles", {"J1", "H1", "H2"})
     return b
 
 
-BOARDS = {
-    "power": power, "core": core, "fader": fader, "audio": audio, "display": display,
-    "toggles": toggles, "main-left": lambda: main("left"), "main-right": lambda: main("right"),
-}
+def merge(b, block, offset, title, skip):
+    """Run a block definition against board b, renumbering its parts by offset."""
+    global Board
+    original = Board
+    Board = lambda *args, **kwargs: b  # noqa: E731  the block function builds onto b
+    b.ref_offset, b.skip, b.no_flags, b.block = offset, set(skip), True, title
+    try:
+        block()
+    finally:
+        Board = original
+        b.ref_offset, b.skip, b.no_flags, b.block = 0, set(), False, ""
+
+
+BOARDS = {"main-left": lambda: main("left"), "main-right": lambda: main("right")}
 
 if __name__ == "__main__":
     names = sys.argv[1:] or list(BOARDS)

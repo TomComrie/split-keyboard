@@ -176,7 +176,8 @@ def main(side):
     outline_pts = []
 
     # ---- keys: switch, diode, LED, LED capacitor ----
-    sw_refs = sorted((r for r in comps if re.fullmatch(r"SW\d+", r)), key=lambda r: int(r[2:]))
+    sw_refs = sorted((r for r in comps if re.fullmatch(r"SW\d+", r) and "Matrix" in comps[r]["fields"]),
+                     key=lambda r: int(r[2:]))
     for ref in sw_refs:
         n = int(ref[2:])
         rc = tuple(int(v) for v in comps[ref]["fields"]["Matrix"].split(","))
@@ -216,35 +217,59 @@ def main(side):
     for a in range(0, 360, 30):
         outline_pts.append((exm + 12 * math.cos(math.radians(a)), eym + 12 * math.sin(math.radians(a))))
 
-    # ---- outline: keys + encoder hull, plus the screen, core module and power module areas ----
+    # ---- outline: keys + encoder hull, plus screen, back tab, core area, fader band (and toggles/jacks on the left) ----
     margin = 1.0
     grown = []
     for x, y in hull(outline_pts):
         for a in range(0, 360, 45):
             grown.append((x + margin * math.cos(math.radians(a)), y + margin * math.sin(math.radians(a))))
     shape = poly(hull(grown))
+
+    def krect(x, y, w, h):
+        return feature_rect(dict(x=x, y=y, w=w, h=h))
+
     screen = next(f for f in feat["features"] if f["type"] == "screen")
     sx, sy, sw, sh = feature_rect(screen)
-    extra = [rect_pts(sx - 2, sy - 2, sw + 4, sh + 4)]
-    # Power module tab: from the back edge (USB, switch, charger) down into the key area, so it joins the board
-    tab = feature_rect(dict(x=6.95, y=-2.55, w=1.75, h=3.2))
-    extra.append(rect_pts(*tab))
-    core_zone = (8.2, -0.4, 2.45, 1.7)  # key units: above the screen, inner edge
-    cz = feature_rect(dict(x=core_zone[0], y=core_zone[1], w=core_zone[2], h=core_zone[3]))
-    extra.append(rect_pts(*cz))
+    tab = krect(6.95, -2.55, 1.75, 3.2)          # back edge: USB-C ports and power switch
+    cz = krect(8.2, -0.4, 2.45, 1.7)             # above the screen, inner edge: nRF52840
+    faders = [feature_rect(f) for f in feat["features"] if f["type"] == "fader"]
+    fx0 = min(r[0] for r in faders) - 2
+    fy0 = min(r[1] for r in faders) - 2
+    fx1 = max(r[0] + r[2] for r in faders) + 2
+    fy1 = max(r[1] + r[3] for r in faders) + 4   # overlaps the key area so the band joins the board
+    extra = [rect_pts(sx - 2, sy - 2, sw + 4, sh + 4), rect_pts(*tab), rect_pts(*cz),
+             rect_pts(fx0, fy0, fx1 - fx0, fy1 - fy0)]
+    jacks = None
+    if side == "left":
+        tg = feature_rect(next(f for f in feat["features"] if f["type"] == "toggles"))
+        extra.append(rect_pts(tg[0] - 2, tg[1] - 2, tg[2] + 4, tg[3] + 4))
+        jacks = krect(-0.15, -2.3, 1.55, 2.9)    # outer back corner: headset jacks (overlaps the fader band)
+        extra.append(rect_pts(*jacks))
     for pts in extra:
         shape.BooleanAdd(poly(pts))
-    # Round every corner: close (rounds inside corners) then open (rounds outside corners), radius 3 mm
+    # Round every corner: close (rounds inside corners) then open (rounds outside corners)
     r = pcbnew.FromMM(3)
     rnd = pcbnew.CORNER_STRATEGY_ROUND_ALL_CORNERS
     err = pcbnew.FromMM(0.02)
-    shape.Inflate(r, rnd, err)        # closing: rounds inside corners (radius 3 mm)
+    shape.Inflate(r, rnd, err)
     shape.Inflate(-r, rnd, err)
     r2 = pcbnew.FromMM(1)
-    shape.Inflate(-r2, rnd, err)      # opening: rounds outside corners (radius 1 mm) without eroding narrow areas
+    shape.Inflate(-r2, rnd, err)
     shape.Inflate(r2, rnd, err)
+    shape.Simplify()   # removes slivers and self-intersections left by the boolean and rounding steps
     if shape.OutlineCount() != 1:
         raise SystemExit("board outline is in %d pieces" % shape.OutlineCount())
+    # Rebuild from a cleaned point list: drop near-duplicate vertices that KiCad reads as a self-intersection
+    ol, pts = shape.Outline(0), []
+    for i in range(ol.PointCount()):
+        p = ol.CPoint(i)
+        if not pts or abs(p.x - pts[-1][0]) > 2000 or abs(p.y - pts[-1][1]) > 2000:   # 2 um
+            pts.append((p.x, p.y))
+    if len(pts) > 1 and abs(pts[0][0] - pts[-1][0]) <= 2000 and abs(pts[0][1] - pts[-1][1]) <= 2000:
+        pts.pop()
+    shape = poly([(x / 1e6, y / 1e6) for x, y in pts])
+    if shape.IsSelfIntersecting():
+        raise SystemExit("board outline still self-intersects")
     edge = pcbnew.PCB_SHAPE(board)
     edge.SetShape(pcbnew.SHAPE_T_POLY)
     edge.SetPolyShape(shape)
@@ -253,54 +278,65 @@ def main(side):
     edge.SetFilled(False)
     board.Add(edge)
 
-    # ---- module sockets in their zones ----
-    czx, czy, czw, czh = cz
-    put(make("J_CORE_A"), czx + czw / 2, czy + 7, 90, centred=True)
-    put(make("J_CORE_B"), czx + czw / 2, czy + czh - 7, 90, centred=True)
-    pz = next(c for c in feat["components"] if c["id"] == "power")
-    px, py, pw, ph = feature_rect(pz)
-    put(make("J_PWR"), px + pw / 2, py + ph / 2, 90, centred=True)
-    placed.update({"J_CORE_A", "J_CORE_B", "J_PWR"})
+    no_footprint = sorted(r for r in comps if not comps[r]["fp"] and not r.startswith("#"))
+    placed.update(no_footprint)
 
-    # ---- module mounting holes (2 per module) ----
+    # ---- edge parts on the top side: USB-C ports and power switch on the back edge, jacks in the outer corner ----
     tx, ty, tw, th = tab
-    module_holes = [(czx + 3, czy + czh / 2), (czx + czw - 3, czy + czh / 2), (tx + 4, ty + th * 0.5), (tx + tw - 4, ty + th * 0.5)]
-    hole_refs = sorted((r for r in comps if re.fullmatch(r"H\d+", r)), key=lambda r: int(r[1:]))
-    for ref, (hx, hy) in zip(hole_refs, module_holes):
-        put(make(ref), hx, hy, 0)
-        placed.add(ref)
+    for ref, dx in (("J201", 6.0), ("J203", 17.0), ("SW201", 27.5)):
+        if ref in comps:
+            # USB-C mouth faces the back edge (the footprint opens towards +y, so turn it 180 degrees)
+            put(make(ref), tx + dx, ty + 4.0, 0 if ref == "SW201" else 180, centred=True)
+            placed.add(ref)
+    if jacks:
+        jx, jy, jw, jh = jacks
+        for ref, dy in (("J502", 9.0), ("J503", 30.0)):
+            if ref in comps and comps[ref]["fp"]:
+                put(make(ref), jx + jw / 2, jy + dy, 90, centred=True)
+                placed.add(ref)
 
-    # ---- remaining parts: shelf-packed on the underside, in zones (key units, left coordinates) ----
-    ZONES = [
-        # zone rect (x, y, w, h), parts (regex)
-        ((7.0, -0.55, 1.65, 1.05), r"J_FADER"),                                    # next to the fader module, in the power tab
-        ((8.35, 1.45, 2.15, 3.0), r"J_DISP|J_AUDIO|U[1235]|R\d+|C[1-6]|Q1|J_QWIIC|J_SINT|U4|D_BZ|SW_RST"),  # under the screen
-        ((3.05, 5.85, 1.9, 0.85), r"BZ1|J_TOGGLE|J_LRA"),                          # gap below the Z-B row
-    ]
-    rest = [r for r in comps if r not in placed and not r.startswith("#")]
+    # ---- everything else: shelf-packed on the underside, each block in its own zone(s) ----
+    zones = {
+        "tab":    krect(7.0, -2.0, 1.2, 2.45),     # stops where the core zone starts
+        "fader":  (fx0 + 2, fy0 + 2, fx1 - fx0 - 4, fy1 - fy0 - 8),
+        "core":   krect(8.22, -0.38, 2.4, 1.65),
+        "screen": krect(8.35, 1.45, 2.15, 3.0),
+        "gap":    krect(3.05, 5.85, 1.9, 0.85),
+        "outer":  krect(-0.05, 0.75, 0.95, 4.8),   # under the toggle strip (left half)
+    }
+    cursor = {z: [r[0], r[1], 0.0] for z, r in zones.items()}   # x, y, row height
+    order = {0: ["screen", "core", "gap"], 2: ["tab", "fader", "core"], 3: ["core", "screen"],
+             4: ["fader", "tab"], 5: ["fader", "outer", "tab", "screen"], 6: ["screen", "core"], 7: ["screen"]}
+
+    def block_of(ref):
+        m = re.fullmatch(r"[A-Z]+(\d+)", ref)
+        return int(m.group(1)) // 100 if m and int(m.group(1)) >= 200 else 0
+
+    rest = [r for r in comps if r not in placed and not r.startswith("#") and not re.fullmatch(r"H\d+", r)]
+    rest.sort(key=lambda r: (block_of(r), 0 if r[0] in "JU" else 1, r))
     parked = []
-    for (zx, zy, zw, zh), pattern in ZONES:
-        zr = feature_rect(dict(x=zx, y=zy, w=zw, h=zh))
-        x0, y0, x1, y1 = zr[0], zr[1], zr[0] + zr[2], zr[1] + zr[3]
-        members = [r for r in rest if re.fullmatch(pattern, r) and r not in placed]
-        members.sort(key=lambda r: 0 if r.startswith("J") or r.startswith("U") else 1)
-        x, y, row_h = x0, y0, 0
-        for ref in members:
-            fp = make(ref)
-            put(fp, 0, 0, 0, back=True)
-            bb = fp.GetBoundingBox(False)
-            w, h = pcbnew.ToMM(bb.GetWidth()) + 1.0, pcbnew.ToMM(bb.GetHeight()) + 1.0
-            if x + w > x1 and x > x0:
-                x, y, row_h = x0, y + row_h, 0
-            if y + h > y1:
-                board.Remove(fp)
-                parked.append(ref)
+    for ref in rest:
+        zlist = ["gap"] if ref in ("BZ1", "J_LRA") else order.get(block_of(ref), ["screen"])
+        fp = make(ref)
+        put(fp, 0, 0, 0, back=True)
+        bb = fp.GetBoundingBox(False)
+        w, h = pcbnew.ToMM(bb.GetWidth()) + 1.0, pcbnew.ToMM(bb.GetHeight()) + 1.0
+        for z in zlist:
+            zx, zy, zw, zh = zones[z]
+            x, y, row_h = cursor[z]
+            if x + w > zx + zw and x > zx:
+                x, y, row_h = zx, y + row_h, 0.0
+            if y + h > zy + zh:
                 continue
             c = fp.GetBoundingBox(False).GetCenter()
             fp.Move(pcbnew.VECTOR2I(mm(x + w / 2, y + h / 2).x - c.x, mm(x + w / 2, y + h / 2).y - c.y))
+            cursor[z] = [x + w, y, max(row_h, h)]
             placed.add(ref)
-            x += w
-            row_h = max(row_h, h)
+            break
+        else:
+            board.Remove(fp)
+            parked.append(ref)
+    hole_refs = sorted((r for r in comps if re.fullmatch(r"H\d+", r)), key=lambda r: int(r[1:]))
 
     # ---- case mounting holes: largest free gaps inside the outline ----
     keepouts = []   # physical extent of each part: its courtyards (front and back)
@@ -339,7 +375,7 @@ def main(side):
             xx += 1.0
         yy += 1.0
     chosen = []
-    for ref in hole_refs[len(module_holes):]:
+    for ref in hole_refs:
         if not cands:
             parked.append(ref)
             continue
@@ -359,7 +395,8 @@ def main(side):
     with open(pro_path, encoding="utf-8") as f:
         pro = json.load(f)
     rules = pro.setdefault("board", {}).setdefault("design_settings", {}).setdefault("rules", {})
-    rules.update({"min_copper_edge_clearance": 0.2,  # 0.3 everywhere except LED cut-outs, via the .kicad_dru "min_clearance": 0.2, "min_track_width": 0.2,
+    rules.update({"min_hole_clearance": 0.15,  # JLCPCB limit; the USB-C footprint locating holes sit at 0.19 mm
+                  "min_copper_edge_clearance": 0.2,  # 0.3 everywhere except LED cut-outs, via the .kicad_dru "min_clearance": 0.2, "min_track_width": 0.2,
                   "min_via_diameter": 0.6, "min_through_hole_diameter": 0.3})
     with open(pro_path, "w", encoding="utf-8") as f:
         json.dump(pro, f, indent=2)
@@ -370,9 +407,9 @@ def main(side):
         txt = f.read()
     with open(out, "w", encoding="utf-8", newline="\n") as f:
         f.write(re.sub(r'\(paper "[^"]*"\)', '(paper "A2")', txt, count=1))
-    print("wrote %s: %d footprints, %d placed on the board, %d parked%s"
-          % (os.path.relpath(out, REPO), len(board.GetFootprints()), len(placed), len(parked),
-             (" (" + ", ".join(parked) + ")") if parked else ""))
+    print("wrote %s: %d footprints, %d parked%s; no footprint yet: %s"
+          % (os.path.relpath(out, REPO), len(board.GetFootprints()), len(parked),
+             (" (" + ", ".join(parked) + ")") if parked else "", ", ".join(no_footprint) or "none"))
 
 
 if __name__ == "__main__":

@@ -29,7 +29,7 @@ Source files: [`layouts/layout-left.json`](layouts/layout-left.json), [`layouts/
 
 ### Electronics (per half)
 
-Each half is a main board plus plug-in modules (core, power/USB, fader, display adapter, toggles) joined by latching connectors, so parts can be repaired, upgraded or reused. The core, power, fader and display modules are identical on both halves. Board list, connectors and interface pinouts: [docs/architecture.md](docs/architecture.md).
+Each half is a single PCB carrying all of the electronics below (the left half also has the audio circuit and toggles). Block layout, USB and audio topology and pin assignments: [docs/architecture.md](docs/architecture.md).
 
 | Block | Part | Notes |
 |---|---|---|
@@ -44,8 +44,8 @@ Each half is a main board plus plug-in modules (core, power/USB, fader, display 
 | Switches | Kailh MX hot-swap sockets, 1N4148W diodes (COL2ROW) | |
 | Backlight | SK6812MINI-E per key, SN74LV1T125 level shifter | LED rail fed from USB 5 V or battery through a MOSFET switch so it can be cut completely |
 | Screen | 2.4" 240x320 IPS, ST7789 or ILI9341 + FT6336U capacitive touch (two-finger gestures) | SPI display, I2C touch, backlight PWM via MOSFET |
-| Faders | 2 x Bourns PSM60 60 mm motorized fader (ALPS RS60N11M9 is end-of-life) | On the fader module |
-| Audio | Bluetooth (Microchip BM83) and USB (PCM2912A) sources, 3.5 mm TRRS and mini-XLR TA4 outputs | Audio module, fitted to one half |
+| Faders | 2 x Bourns PSM60 60 mm motorized fader (ALPS RS60N11M9 is end-of-life) | On the back of each board |
+| Audio | Bluetooth (Microchip BM83) and USB (PCM2912A) sources, 3.5 mm TRRS and mini-XLR TA4 outputs | Left half |
 | Fader controller | STM32G031 (TSSOP-20) running the motor control loop, MT3608 boost to ~10 V (enable-gated), TB6612FNG dual H-bridge | Talks to the nRF52840 over I2C; boost off when faders idle |
 | Encoder | EC11, 12.5-15 mm shaft, low knob | Push switch in the matrix |
 | Toggles (left) | Sub-miniature toggles in a 3 mm well, 3D-printed flip guards | |
@@ -65,13 +65,13 @@ Travel-mode detection: the halves are mirror images and stack mirrored, so each 
 | Shared I2C (touch, sensors, fuel gauge, haptics, GPIO expander) | 2 |
 | Interrupts (touch, proximity, accelerometer, expander) | 4 |
 | RGB data | 1 |
-| Fader module interrupt (faders handled by the module's STM32 over I2C) | 1 |
+| Fader controller interrupt (faders handled by an STM32 over I2C) | 1 |
 | USB VBUS sense, CC sense (ADC) | 1 + 2 |
 | Display backlight PWM, buzzer PWM | 2 |
 | **Direct GPIO total** | **~28 (the core connector carries 40 pins including power)** |
 | On a TCA9555 I2C GPIO expander (main board) | Toggles x4, display reset, touch reset, LED rail enable, charge status, power-good, fuel-gauge alert, Hall sensor |
 
-ADC use: 2 of the nRF52840's 8 analog inputs. The exact pin assignment is fixed on the core module schematic against the E73 pin table.
+ADC use: 2 of the nRF52840's 8 analog inputs. The pin assignment is in docs/architecture.md.
 
 ### Power budget (per half)
 
@@ -92,7 +92,7 @@ ADC use: 2 of the nRF52840's 8 analog inputs. The exact pin assignment is fixed 
 | Screen on (dim) + typing | 1-2 weeks of workdays |
 | RGB 5% / 20% / 100% | ~35 h / ~11 h / ~2 h |
 
-Estimated parts cost: about £560 for the complete keyboard (see [docs/bom.md](docs/bom.md)).
+Estimated parts cost: about £510 for the complete keyboard (see [docs/bom.md](docs/bom.md)).
 
 On USB the firmware caps total LED current from the advertised USB-C current (about 2 A available on a 3 A port, with charging taking priority).
 
@@ -156,7 +156,8 @@ On USB the firmware caps total LED current from the advertised USB-C current (ab
 | `docs/architecture.md` | Boards, connectors and interface pinouts |
 | `docs/schematic/` | Per-board schematic specs |
 | `docs/bom.md` | Purchasing list with part numbers and links |
-| `pcb/` | KiCad projects: `main-left`, `main-right`, `core`, `power`, `fader`, `display`, `toggles`, plus the shared `lib` |
+| `pcb/` | KiCad projects `main-left` and `main-right` (one board per half), plus the shared part library `lib` |
+| `docs/mockup-*.svg`, `docs/renders/` | Dimensioned mockups and 3D renders of each half |
 | `case/` | Case and plate models |
 | `firmware/` | ZMK configuration |
 

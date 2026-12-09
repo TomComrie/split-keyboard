@@ -191,18 +191,28 @@ class Board:
         self.notes = []
         self.warnings = []
         self._pwr = 0
+        # merge state: parts from another block are renumbered and some refs are dropped
+        self.ref_offset, self.skip, self.no_flags, self.block = 0, set(), False, ""
 
     def flag(self, net):
         """PWR_FLAG on a net that is fed from a connector or a passive path."""
+        if self.no_flags:
+            return
         self._pwr += 1
         self.add("power:PWR_FLAG", "#FLG%02d" % self._pwr, "PWR_FLAG", "", {"1": net})
 
     # ---- definition API ----
     def group(self, title, cols=4):
-        self.groups.append(dict(title=title, cols=cols, parts=[]))
+        self.groups.append(dict(title=(self.block + ": " + title) if self.block else title, cols=cols, parts=[]))
 
     def add(self, lib_id, ref, value, footprint="", nets=None, unit=None, **fields):
         """Add a symbol. nets maps pin number OR pin name -> net (or NC)."""
+        if ref in self.skip:
+            return
+        if self.ref_offset:
+            m = re.fullmatch(r"([A-Z]+)(\d+)", ref)
+            if m:
+                ref = m.group(1) + str(int(m.group(2)) + self.ref_offset)
         nets = dict(nets or {})
         if not footprint and not ref.startswith("#"):
             footprint = FP_DEFAULTS.get(lib_id) or default_footprint(lib_id)
