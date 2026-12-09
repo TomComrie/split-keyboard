@@ -515,6 +515,63 @@
         "via_diameter": 0.6,
         "via_drill": 0.3,
         "wire_width": 6
+      },
+      {
+        "bus_width": 12,
+        "clearance": 0.2,
+        "diff_pair_gap": 0.25,
+        "diff_pair_via_gap": 0.25,
+        "diff_pair_width": 0.2,
+        "line_style": 0,
+        "microvia_diameter": 0.3,
+        "microvia_drill": 0.1,
+        "name": "Power",
+        "pcb_color": "rgba(0, 0, 0, 0.000)",
+        "priority": 1,
+        "schematic_color": "rgba(0, 0, 0, 0.000)",
+        "track_width": 0.4,
+        "tuning_profile": "",
+        "via_diameter": 0.7,
+        "via_drill": 0.35,
+        "wire_width": 6
+      },
+      {
+        "bus_width": 12,
+        "clearance": 0.2,
+        "diff_pair_gap": 0.25,
+        "diff_pair_via_gap": 0.25,
+        "diff_pair_width": 0.2,
+        "line_style": 0,
+        "microvia_diameter": 0.3,
+        "microvia_drill": 0.1,
+        "name": "Supply",
+        "pcb_color": "rgba(0, 0, 0, 0.000)",
+        "priority": 2,
+        "schematic_color": "rgba(0, 0, 0, 0.000)",
+        "track_width": 0.3,
+        "tuning_profile": "",
+        "via_diameter": 0.6,
+        "via_drill": 0.3,
+        "wire_width": 6
+      },
+      {
+        "bus_width": 12,
+        "clearance": 0.2,
+        "diff_pair_gap": 0.25,
+        "diff_pair_via_gap": 0.25,
+        "diff_pair_width": 0.2,
+        "line_style": 0,
+        "microvia_diameter": 0.3,
+        "microvia_drill": 0.1,
+        "name": "USB",
+        "pcb_color": "rgba(0, 0, 0, 0.000)",
+        "priority": 3,
+        "schematic_color": "rgba(0, 0, 0, 0.000)",
+        "track_width": 0.25,
+        "tuning_profile": "",
+        "via_diameter": 0.6,
+        "via_drill": 0.3,
+        "wire_width": 6
       }
     ],
     "meta": {
@@ -522,7 +579,136 @@
     },
     "net_colors": {},
     "netclass_assignments": {},
-    "netclass_patterns": []
+    "netclass_patterns": [
+      {
+        "netclass": "Power",
+        "pattern": "VBUS_RAW"
+      },
+      {
+        "netclass": "Power",
+        "pattern": "VBUS"
+      },
+      {
+        "netclass": "Power",
+        "pattern": "VSYS"
+      },
+      {
+        "netclass": "Power",
+        "pattern": "+BATT"
+      },
+      {
+        "netclass": "Power",
+        "pattern": "BATT_RAW"
+      },
+      {
+        "netclass": "Power",
+        "pattern": "VLED"
+      },
+      {
+        "netclass": "Power",
+        "pattern": "VLED_SRC"
+      },
+      {
+        "netclass": "Power",
+        "pattern": "PT_VBUS"
+      },
+      {
+        "netclass": "Supply",
+        "pattern": "+3V3"
+      },
+      {
+        "netclass": "Supply",
+        "pattern": "+3V3A"
+      },
+      {
+        "netclass": "Supply",
+        "pattern": "+10V"
+      },
+      {
+        "netclass": "Supply",
+        "pattern": "BOOST_VIN"
+      },
+      {
+        "netclass": "Supply",
+        "pattern": "BOOST_SW"
+      },
+      {
+        "netclass": "Supply",
+        "pattern": "M1_A"
+      },
+      {
+        "netclass": "Supply",
+        "pattern": "M1_B"
+      },
+      {
+        "netclass": "Supply",
+        "pattern": "M2_A"
+      },
+      {
+        "netclass": "Supply",
+        "pattern": "M2_B"
+      },
+      {
+        "netclass": "Supply",
+        "pattern": "VBUS_AUD"
+      },
+      {
+        "netclass": "Supply",
+        "pattern": "BT_VBAT"
+      },
+      {
+        "netclass": "Supply",
+        "pattern": "GND"
+      },
+      {
+        "netclass": "Supply",
+        "pattern": "HUB_3V3"
+      },
+      {
+        "netclass": "Supply",
+        "pattern": "PCM_VBUS"
+      },
+      {
+        "netclass": "USB",
+        "pattern": "USB_IN_DP"
+      },
+      {
+        "netclass": "USB",
+        "pattern": "USB_IN_DN"
+      },
+      {
+        "netclass": "USB",
+        "pattern": "USB_DP"
+      },
+      {
+        "netclass": "USB",
+        "pattern": "USB_DN"
+      },
+      {
+        "netclass": "USB",
+        "pattern": "PT_DP"
+      },
+      {
+        "netclass": "USB",
+        "pattern": "PT_DN"
+      },
+      {
+        "netclass": "USB",
+        "pattern": "AUD_DP"
+      },
+      {
+        "netclass": "USB",
+        "pattern": "AUD_DN"
+      },
+      {
+        "netclass": "USB",
+        "pattern": "PCM_DP"
+      },
+      {
+        "netclass": "USB",
+        "pattern": "PCM_DM"
+      }
+    ]
   },
   "pcbnew": {
     "last_paths": {

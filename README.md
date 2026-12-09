@@ -45,7 +45,7 @@ Each half is a single PCB carrying all of the electronics below (the left half a
 | Switches | Kailh MX hot-swap sockets, 1N4148W diodes (COL2ROW) | |
 | Backlight | SK6812MINI-E per key, SN74LV1T125 level shifter | LED rail fed from USB 5 V or battery through a MOSFET switch so it can be cut completely |
 | Screen | 2.4" 240x320 IPS, ST7789 or ILI9341 + FT6336U capacitive touch (two-finger gestures) | SPI display, I2C touch, backlight PWM via MOSFET |
-| Faders | 2 x Bourns PSM60 60 mm motorized fader (ALPS RS60N11M9 is end-of-life) | On the back of each board |
+| Faders | 2 x Bourns PSM60-082A 60 mm motorized fader (ALPS RS60N11M9 is end-of-life) | Screwed under the top panel at the back, cabled to JST XH headers; the PCB has a cut-out under each motor |
 | Audio | Bluetooth (Microchip BM83) and USB (PCM2912A) sources, 3.5 mm TRRS and mini-XLR TA4 outputs | Left half |
 | Fader controller | STM32G031 (TSSOP-20) running the motor control loop, MT3608 boost to ~10 V behind a P-channel load switch, TB6612FNG dual H-bridge with a TVS clamp | Own I2C bus to the nRF52840; boost fully disconnected when faders idle |
 | Encoder | EC11, 12.5-15 mm shaft, low knob | Push switch in the matrix |
@@ -107,7 +107,7 @@ On USB the firmware caps total LED current from the advertised USB-C current (ab
 ### Mechanical
 
 - Construction: flat PCB, sculpting done by the keycaps (option A).
-- Case: 3D-printed, flat bottom for back-to-back stacking, about 19 mm deep at the front and ~34 mm at the back to house the fader bodies.
+- Case: 3D-printed, flat bottom for back-to-back stacking, about 19 mm deep at the front and about 40 mm at the back, where the faders (35 mm from the frame top to the bottom of the motor) hang under the top panel.
 - Cross brace: an X of 8 mm wide, 3 mm deep ribs in the case floor, running corner to corner under the battery for stiffness. Six of the eight PCB mounting holes sit on its arms (screw bosses), clear of the battery. Wrist rests will make up the extra height at the desk.
 - Plate: printed or 1.5 mm aluminium, 14 mm switch cutouts.
 - Magnets in 4 mirrored corners, opposite polarity on each half. Rubber feet offset so they don't collide when stacked.
@@ -115,8 +115,8 @@ On USB the firmware caps total LED current from the advertised USB-C current (ab
 
 | | Estimate |
 |---|---|
-| Height per half (keycap tops) | ~35-42 mm |
-| Stacked back-to-back | ~70-84 mm |
+| Height per half | ~38 mm at the keys, ~50 mm at the fader knobs |
+| Stacked back-to-back | ~88-100 mm (knobs nest less than keys; a recess in the twin's case helps) |
 | Weight per half | ~0.75-0.95 kg |
 | Pair / with travel case | ~1.5-1.9 kg / ~1.9-2.3 kg |
 
@@ -173,4 +173,4 @@ powershell -ExecutionPolicy Bypass -File tools/render-layout.ps1
 
 ## Status
 
-Schematics and component placement done for both halves (ERC clean; DRC clean apart from unrouted connections). Next: footprints for the faders, display FPC and toggles, then routing. Samples and bench tests can run in parallel.
+Schematics, placement and a first autorouted layout for both halves. Next: review and clean up the routing, then samples and bench tests (fader, panel, battery current) before ordering boards.

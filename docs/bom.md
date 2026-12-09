@@ -102,8 +102,10 @@ The TB4M mounts in the case wall and is wired to the audio module with short lea
 
 | Part | MPN | Pair qty | Order | Unit price | Status | Est. total | Buy |
 |---|---|---|---|---|---|---|---|
-| Motorized fader | **Bourns PSM60-081A-103B2** (60 mm, 10 kΩ) | 4 | 4 | £13.97 (Mouser UK, 641 in stock) | **Replaced**: the ALPS RS60N11M9A0E is end-of-life (32 left at Mouser, 32-week lead time) | £56 | [Mouser UK](https://www.mouser.co.uk/c/?q=PSM60-081A-103B2) |
+| Motorized fader | **Bourns PSM60-082A-103B2** (60 mm, 10 kΩ, snap-in connector; the -081A PC-pin version mounts on a board perpendicular to the panel) | 4 | 4 | £13.97 (Mouser UK, 641 in stock) | **Replaced**: the ALPS RS60N11M9A0E is end-of-life (32 left at Mouser, 32-week lead time) | £56 | [Mouser UK](https://www.mouser.co.uk/c/?q=PSM60-081A-103B2) |
 | Fader knobs | To fit the PSM60 lever (8.2 mm) | 4 | 6 | £1-3 est. | TBD | £12 | Pro-audio spares |
+| Fader cables | CH325-type housings (fader end, 7-way 2.5 mm + 2-way) to JST XH housings (board end), ~60 mm, crimped or pre-made | 4 sets | 6 sets | ~£1.50 est. | Check the CH325 mating part with Bourns | £6 | TME / LCSC |
+| Fader headers (board) | JST B7B-XH-A and B2B-XH-A | 4 + 4 | 6 + 6 | ~£0.15 each | OK | £2 | LCSC |
 | Controller | STM32G031F6P6 (TSSOP-20) | 2 | 4 | €1.70 (DigiKey), $3.41 (Mouser) | OK at Mouser/DigiKey, out of stock at LCSC | £8 | [Mouser](https://www.mouser.co.uk/c/?q=STM32G031F6P6) |
 | Motor driver | Toshiba TB6612FNG (SSOP-24) | 2 | 3 | $1.07 (LCSC, ~3000 in stock) | OK (active, mature) | £3 | [LCSC](https://www.lcsc.com/search?q=TB6612FNG) |
 | Boost converter | MT3608 | 2 | 4 | ~$0.10 est. | OK | £1 | [LCSC](https://www.lcsc.com/search?q=MT3608) |
@@ -114,7 +116,7 @@ The TB4M mounts in the case wall and is wired to the audio module with short lea
 | Touch-sense IC | AT42QT1010-TSHR (SOT-23-6) | 4 | 6 | £0.62 (Farnell UK), $1.22 (LCSC) | OK | £4 | [Farnell UK](https://uk.farnell.com/microchip/at42qt1010-tshr/touch-sensor-single-key-sot-23/dp/2695479) |
 | | | | | | | **£86** | |
 
-**Check before ordering faders:** the Bourns PSM60's overall length and depth (its datasheet drawing) to update the case model, and whether the -081A variant has a touch-sense track. If it doesn't, touch detection can use the AT42QT1010 on the fader's metal lever.
+**Faders (from the Bourns PSM datasheet):** 112 x 13.2 mm frame, screwed under the top panel with two M3 screws; the body is 23.8 mm deep and the motor reaches 35.0 mm below the frame top; the lever stands 8.2 mm above it. It has a touch-sense track (T), a line track (1-2-3, used) and a servo track (1'-2'-3', spare). Motor 10 V, 800 mA starting current max.
 
 ## Display (each half)
 

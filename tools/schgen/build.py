@@ -262,7 +262,7 @@ def core():
 # ---------------------------------------------------------------------------
 def fader():
     b = Board("fader", "Fader module (2 x motorized fader)", paper="A3")
-    b.note("Fader footprint (Bourns PSM60) to be drawn from its datasheet; J2/J3 are placeholders for its pins.")
+    b.note("Faders: Bourns PSM60 snap-in connector version, screwed under the top panel and cabled to J2/J3 (track) and J5/J6 (motor). The PC-pin version mounts on a board perpendicular to the panel, so it does not suit this flat PCB.")
     b.group("Connector and controller")
     conn(b, "J1", "Micro-Fit 3.0 2x5", MICROFIT[5], FADER_MAP, 5)
     b.add("MCU_ST_STM32G0:STM32G031F6Px", "U1", "STM32G031F6P6", "Package_SO:TSSOP-20_4.4x6.5mm_P0.65mm",
@@ -319,9 +319,15 @@ def fader():
 
     for i in (1, 2):
         b.group("Fader %d and touch sense" % i)
-        b.add("Connector_Generic:Conn_01x06", "J%d" % (i + 1), "Fader %d (PSM60 pins)" % i, "",
-              {"Pin_1": "+3V3", "Pin_2": "F%d_WIPER" % i, "Pin_3": "GND", "Pin_4": "M%d_A" % i,
-               "Pin_5": "M%d_B" % i, "Pin_6": "F%d_PAD" % i})
+        # PSM60 snap-in connector version, cabled: 7-way (3' 2' 1' T 1 2 3) and 2-way (B- A+) on the
+        # fader (mating housing CH325), JST XH headers here. 1'/2'/3' are the second track (unused).
+        b.add("Connector_Generic:Conn_01x07", "J%d" % (i + 1), "Fader %d track (JST XH 7)" % i,
+              "Connector_JST:JST_XH_B7B-XH-A_1x07_P2.50mm_Vertical",
+              {"Pin_1": NC, "Pin_2": NC, "Pin_3": NC, "Pin_4": "F%d_PAD" % i, "Pin_5": "GND",
+               "Pin_6": "F%d_WIPER" % i, "Pin_7": "+3V3"})
+        b.add("Connector_Generic:Conn_01x02", "J%d" % (i + 4), "Fader %d motor (JST XH 2)" % i,
+              "Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical",
+              {"Pin_1": "M%d_B" % i, "Pin_2": "M%d_A" % i})
         b.C("C%d" % (8 + i), "100nF", "F%d_WIPER" % i, "GND")
         b.add("Sensor_Touch:AT42QT1010-TSHR", "U%d" % (3 + i), "AT42QT1010-TSHR", SOT236,
               {"OUT": "F%d_TOUCH" % i, "VSS": "GND", "SNSK": "F%d_SNSK" % i, "SNS": "F%d_SNS" % i,
@@ -459,10 +465,10 @@ def display():
     b.note("Panel not chosen yet: J2/J3 are placeholders. Replace with the panel's FPC sockets once its pinout is known.")
     b.group("Connectors")
     conn(b, "J1", "Micro-Fit 3.0 2x8", MICROFIT[8], DISPLAY_MAP, 8)
-    b.add("Connector_Generic:Conn_01x08", "J2", "Display panel (FPC TBD)", "",
+    b.add("Connector_Generic:Conn_01x08", "J2", "Display panel FPC (placeholder until the panel is chosen)", "Connector_FFC-FPC:Hirose_FH12-8S-0.5SH_1x08-1MP_P0.50mm_Horizontal",
           {"Pin_1": "+3V3", "Pin_2": "GND", "Pin_3": "DISP_SCK", "Pin_4": "DISP_MOSI", "Pin_5": "DISP_CS",
            "Pin_6": "DISP_DC", "Pin_7": "DISP_RST", "Pin_8": "LED_K_PANEL"})
-    b.add("Connector_Generic:Conn_01x06", "J3", "Touch panel (FPC TBD)", "",
+    b.add("Connector_Generic:Conn_01x06", "J3", "Touch FPC (placeholder until the panel is chosen)", "Connector_FFC-FPC:Hirose_FH12-6S-0.5SH_1x06-1MP_P0.50mm_Horizontal",
           {"Pin_1": "+3V3", "Pin_2": "GND", "Pin_3": "I2C_SDA", "Pin_4": "I2C_SCL", "Pin_5": "INT_TOUCH",
            "Pin_6": "TOUCH_RST"})
     b.group("Backlight driver")
@@ -483,7 +489,7 @@ def toggles():
     b.group("Toggles")
     conn(b, "J1", "Micro-Fit 3.0 2x3", MICROFIT[3], TOGGLE_MAP, 3)
     for i in range(1, 5):
-        b.add("Switch:SW_SPDT", "SW%d" % i, "100SP1T1B4M2QE", "", {"A": "GND", "B": "TOGGLE%d" % i, "C": NC})
+        b.add("Switch:SW_SPDT", "SW%d" % i, "100SP1T1B4M2QE", "keyboard:E-Switch_100SP_M2_SPDT_P4.70mm_Vertical", {"A": "GND", "B": "TOGGLE%d" % i, "C": NC})
     holes(b, "H", 2)
     b.flag("GND")
     b.flag("+3V3")

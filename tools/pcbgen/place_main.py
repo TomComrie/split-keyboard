@@ -117,6 +117,13 @@ def rect_pts(x, y, w, h):
     return [(x, y), (x + w, y), (x + w, y + h), (x, y + h)]
 
 
+def pads_box(fp):
+    """Extent of a footprint's pads as (left, top, right, bottom) in internal units."""
+    boxes = [pad.GetBoundingBox() for pad in fp.Pads()]
+    return (min(b.GetLeft() for b in boxes), min(b.GetTop() for b in boxes),
+            max(b.GetRight() for b in boxes), max(b.GetBottom() for b in boxes))
+
+
 def main(side):
     proj = os.path.join(REPO, "pcb", "main-" + side)
     sch = os.path.join(proj, "main-%s.kicad_sch" % side)
@@ -290,6 +297,23 @@ def main(side):
     edge.SetFilled(False)
     board.Add(edge)
 
+    # ---- fader cut-outs: the PSM60's motor hangs 11 mm below its body and its snap-in connector hangs below the body
+    # from about 46 mm in from the motor end, so the PCB is cut away under the outer 50 mm of each fader ----
+    CUT_LEN, CUT_W = 50.0, 16.0
+    fader_ends = []   # (outer-end x, inward direction, centre y) per fader
+    for fr in faders:
+        outer_x, inward = (fr[0], 1) if side == "left" else (fr[0] + fr[2], -1)
+        cyf = fr[1] + fr[3] / 2
+        fader_ends.append((outer_x, inward, cyf))
+        xa, xb = sorted((outer_x + inward * 0.5, outer_x + inward * CUT_LEN))
+        cut = pcbnew.PCB_SHAPE(board)
+        cut.SetShape(pcbnew.SHAPE_T_RECT)
+        cut.SetStart(mm(xa, cyf - CUT_W / 2))
+        cut.SetEnd(mm(xb, cyf + CUT_W / 2))
+        cut.SetLayer(pcbnew.Edge_Cuts)
+        cut.SetWidth(pcbnew.FromMM(0.1))
+        board.Add(cut)
+
     no_footprint = sorted(r for r in comps if not comps[r]["fp"] and not r.startswith("#"))
     placed.update(no_footprint)
 
@@ -314,14 +338,80 @@ def main(side):
         put(make("J203"), tx + 17.0, ty + 4.0, 180, centred=True)
     placed.update(("J203", "J502", "J503") if side == "left" else ("J203",))
 
+    # ---- fader cable headers (JST XH, underside) just inward of each cut-out: track (7-way) then motor (2-way) ----
+    for (outer_x, inward, cyf), (jt, jm) in zip(fader_ends, (("J402", "J405"), ("J403", "J406"))):
+        x0 = outer_x + inward * (CUT_LEN + 3)
+        put(make(jt), x0 + inward * 10.5, cyf, 0, back=True, centred=True)
+        put(make(jm), x0 + inward * 26.0, cyf, 0, back=True, centred=True)
+        placed.update((jt, jm))
+
+    # ---- toggles (left): evenly along the outer strip, levers flipping front/back ----
+    if side == "left":
+        tg = feature_rect(next(f for f in feat["features"] if f["type"] == "toggles"))
+        for i, ref in enumerate(("SW701", "SW702", "SW703", "SW704")):
+            put(make(ref), tg[0] + tg[2] / 2, tg[1] + (i + 0.5) * tg[3] / 4, 90, centred=True)
+            placed.add(ref)
+
+    # ---- display FPC sockets (placeholders until the panel is chosen): top side, just above the screen ----
+    put(make("J602"), sx + 9.0, sy - 4.5, 0, centred=True)
+    put(make("J603"), sx + 24.0, sy - 4.5, 0, centred=True)
+    placed.update(("J602", "J603"))
+
+    # ---- nRF52840 module (underside), antenna end at the inner board edge with a no-copper keep-out ----
+    inner = 1 if side == "left" else -1
+    edge_x = cz[0] + cz[2] if side == "left" else cz[0]
+    mod = make("U301")
+    best = None
+    for ang in (0, 90, 180, 270):          # find the rotation that points the antenna (pad-free end) inward
+        put(mod, 0, 0, ang, back=True)
+        bb = mod.GetBoundingBox(False)
+        pl_, pt_, pr_, pb_ = pads_box(mod)
+        dx = pcbnew.ToMM(bb.GetCenter().x - (pl_ + pr_) / 2)
+        if best is None or dx * inner > best[1]:
+            best = (ang, dx * inner)
+        board.Remove(mod)
+    put(mod, 0, 0, best[0], back=True)
+    bb = mod.GetBoundingBox(False)
+    shift_x = edge_x - pcbnew.ToMM(bb.GetRight() if side == "left" else bb.GetLeft()) - inner * 0.3
+    shift_y = cz[1] + cz[3] / 2 - pcbnew.ToMM(bb.GetCenter().y)
+    mod.Move(pcbnew.VECTOR2I(pcbnew.FromMM(shift_x), pcbnew.FromMM(shift_y)))
+    placed.add("U301")
+    mb = mod.GetBoundingBox(False)
+    pads_edge = max(pcbnew.ToMM(p.GetBoundingBox().GetRight()) for p in mod.Pads()) if side == "left" else \
+        min(pcbnew.ToMM(p.GetBoundingBox().GetLeft()) for p in mod.Pads())
+    ka, kb = sorted((pads_edge + inner * 0.5, edge_x + inner * 1.0))
+    ky0, ky1 = pcbnew.ToMM(mb.GetTop()) - 2.0, pcbnew.ToMM(mb.GetBottom()) + 2.0
+    keep = pcbnew.ZONE(board)
+    keep.SetIsRuleArea(True)
+    keep.SetDoNotAllowTracks(True)
+    keep.SetDoNotAllowVias(True)
+    keep.SetDoNotAllowZoneFills(True)
+    keep.SetDoNotAllowPads(False)
+    keep.SetDoNotAllowFootprints(False)
+    ls = pcbnew.LSET()
+    ls.AddLayer(pcbnew.F_Cu)
+    ls.AddLayer(pcbnew.B_Cu)
+    keep.SetLayerSet(ls)
+    keep.SetZoneName("antenna keep-out")
+    kol = keep.Outline()
+    kol.NewOutline()
+    for x, y in ((ka, ky0), (kb, ky0), (kb, ky1), (ka, ky1)):
+        kol.Append(pcbnew.FromMM(x), pcbnew.FromMM(y))
+    board.Add(keep)
+    antenna_keepout = (ka, ky0, kb, ky1)
+    mod_inner = pcbnew.ToMM(mb.GetLeft()) if side == "left" else pcbnew.ToMM(mb.GetRight())
+
     # ---- everything else: shelf-packed on the underside, each block in its own zone(s) ----
+    # fader band: only the inner part, clear of the cut-outs and cable headers
+    fz0, fz1 = (fx0 + 2 + CUT_LEN + 36, fx1 - 2) if side == "left" else (fx0 + 2, fx1 - 2 - CUT_LEN - 36)
+    czx0, czx1 = (cz[0] + 0.4, mod_inner - 1.0) if side == "left" else (mod_inner + 1.0, cz[0] + cz[2] - 0.4)
     zones = {
         "tab":    krect(7.0, -2.0, 1.2, 2.45),     # stops where the core zone starts
-        "fader":  (fx0 + 2, fy0 + 2, fx1 - fx0 - 4, fy1 - fy0 - 8),
-        "core":   krect(8.22, -0.38, 2.4, 1.65),
+        "fader":  (fz0, fy0 + 2, fz1 - fz0, fy1 - fy0 - 8),
+        "core":   (czx0, cz[1] + 0.4, czx1 - czx0, cz[3] - 0.8),   # beside the nRF52840 module
         "screen": krect(8.35, 1.45, 2.15, 3.0),
         "gap":    krect(3.05, 5.85, 1.9, 0.85),
-        "outer":  krect(-0.05, 0.75, 0.95, 4.8),   # under the toggle strip (left half)
+        "outer":  krect(-0.05, 0.75, 0.36, 4.8),   # under the toggle strip (left half), clear of the toggle pins
         "io":     krect(8.25, 4.72, 1.6, 1.53),    # inner edge, below the screen: beside the ports, clear of the thumb sockets
     }
     cursor = {z: [r[0], r[1], 0.0] for z, r in zones.items()}   # x, y, row height
@@ -360,6 +450,169 @@ def main(side):
         seq.extend(sorted((r for r in rest if r[0] != "U" and block_of(r) == blk and owner[r] is None),
                           key=lambda r: (r[0] not in "J", r)))
     GAP = 2.0
+    # ---- free-space placement: the BM83 first (antenna at a board edge), later any part that didn't fit a zone ----
+    # Occupancy grid (1 mm): outside the board or within 1 mm of its edge, the battery, fader cut-outs,
+    # the antenna keep-out, underside parts and through-hole pads of top-side parts are all taken.
+    def place_free(refs):
+        RES = 1.0
+        obb = shape.BBox()
+        gx0, gy0 = pcbnew.ToMM(obb.GetLeft()), pcbnew.ToMM(obb.GetTop())
+        nx, ny = int(pcbnew.ToMM(obb.GetWidth()) / RES) + 1, int(pcbnew.ToMM(obb.GetHeight()) / RES) + 1
+        occ = [[0] * nx for _ in range(ny)]
+
+        def block_rect(x0, y0, x1, y1, pad=0.0):
+            for j in range(max(0, int((y0 - pad - gy0) / RES)), min(ny, int((y1 + pad - gy0) / RES) + 1)):
+                row = occ[j]
+                for i in range(max(0, int((x0 - pad - gx0) / RES)), min(nx, int((x1 + pad - gx0) / RES) + 1)):
+                    row[i] = 1
+
+        inside = [[shape.Contains(mm(gx0 + i * RES, gy0 + j * RES)) for i in range(nx)] for j in range(ny)]
+        for j in range(ny):
+            for i in range(nx):
+                if not all(inside[jj][ii] for jj in (j - 1, j, j + 1) for ii in (i - 1, i, i + 1)
+                           if 0 <= jj < ny and 0 <= ii < nx) or j in (0, ny - 1) or i in (0, nx - 1):
+                    occ[j][i] = 1
+        bat = feature_rect(next(c for c in feat["components"] if c["id"] == "battery"))
+        block_rect(bat[0], bat[1], bat[0] + bat[2], bat[1] + bat[3], 1.0)
+        for fr in faders:
+            block_rect(fr[0], fr[1] + fr[3] / 2 - CUT_W / 2, fr[0] + fr[2], fr[1] + fr[3] / 2 + CUT_W / 2, 1.0)
+        block_rect(*antenna_keepout)
+        for f in board.GetFootprints():
+            crt = f.GetCourtyard(pcbnew.B_CrtYd)   # back-side courtyards, e.g. hot-swap sockets of top-side switches
+            if crt.OutlineCount():
+                b2 = crt.BBox()
+                block_rect(pcbnew.ToMM(b2.GetLeft()), pcbnew.ToMM(b2.GetTop()), pcbnew.ToMM(b2.GetRight()),
+                           pcbnew.ToMM(b2.GetBottom()), GAP / 2)
+            if f.IsFlipped():
+                b2 = f.GetBoundingBox(False)
+                block_rect(pcbnew.ToMM(b2.GetLeft()), pcbnew.ToMM(b2.GetTop()), pcbnew.ToMM(b2.GetRight()),
+                           pcbnew.ToMM(b2.GetBottom()), GAP / 2)
+            else:
+                for pad in f.Pads():
+                    if pad.GetAttribute() in (pcbnew.PAD_ATTRIB_PTH, pcbnew.PAD_ATTRIB_NPTH):
+                        b2 = pad.GetBoundingBox()
+                        block_rect(pcbnew.ToMM(b2.GetLeft()), pcbnew.ToMM(b2.GetTop()), pcbnew.ToMM(b2.GetRight()),
+                                   pcbnew.ToMM(b2.GetBottom()), 1.0)
+
+        def anchor(ref):
+            own = owner.get(ref)
+            f = board.FindFootprintByReference(own) if own else None
+            if f is None:   # centroid of the block's placed parts
+                pts = [f2.GetPosition() for f2 in board.GetFootprints()
+                       if f2.GetReference() in placed and block_of(f2.GetReference()) == block_of(ref)]
+                if pts:
+                    return (sum(pcbnew.ToMM(p.x) for p in pts) / len(pts), sum(pcbnew.ToMM(p.y) for p in pts) / len(pts))
+                return (gx0 + nx * RES / 2, gy0 + ny * RES / 2)
+            return (pcbnew.ToMM(f.GetPosition().x), pcbnew.ToMM(f.GetPosition().y))
+
+        def free_sat():   # summed-area table of the occupancy grid
+            sat = [[0] * (nx + 1) for _ in range(ny + 1)]
+            for j in range(ny):
+                acc, row, prev, cur = 0, occ[j], sat[j], sat[j + 1]
+                for i in range(nx):
+                    acc += row[i]
+                    cur[i + 1] = prev[i + 1] + acc
+            return sat
+
+        def is_out(i, j):
+            return not (0 <= i < nx and 0 <= j < ny) or not inside[j][i]
+
+        nrf = board.FindFootprintByReference("U301").GetPosition()
+        nrf = (pcbnew.ToMM(nrf.x), pcbnew.ToMM(nrf.y))
+        fader_boxes = [(fr[0], fr[1], fr[0] + fr[2], fr[1] + fr[3]) for fr in faders]
+        RADIO = {"U504"}   # BM83: antenna end at a board edge, clear of the fader frames, far from the nRF52840
+        still = []
+        for ref in sorted(refs, key=lambda r: r not in RADIO):
+            fp = make(ref)
+            best = None
+            why = {"free": 0, "edge": 0, "fader": 0}
+            for ang in ((0, 90, 180, 270) if ref in RADIO else (0,)):
+                fp = make(ref)
+                put(fp, 0, 0, ang, back=True)
+                b2 = fp.GetBoundingBox(False)
+                cw = int((pcbnew.ToMM(b2.GetWidth()) + GAP) / RES) + 1
+                ch = int((pcbnew.ToMM(b2.GetHeight()) + GAP) / RES) + 1
+                adir = None
+                if ref in RADIO:   # antenna direction: where the outline extends furthest beyond the pads
+                    pl_, pt_, pr_, pb_ = pads_box(fp)
+                    ext = {(-1, 0): pl_ - b2.GetLeft(), (1, 0): b2.GetRight() - pr_,
+                           (0, -1): pt_ - b2.GetTop(), (0, 1): b2.GetBottom() - pb_}
+                    adir = max(ext, key=ext.get)
+                board.Remove(fp)
+                sat = free_sat()
+                ax, ay = anchor(ref)
+                for j in range(0, ny - ch):
+                    for i in range(0, nx - cw):
+                        if sat[j + ch][i + cw] - sat[j][i + cw] - sat[j + ch][i] + sat[j][i]:
+                            continue
+                        cx_, cy_ = gx0 + (i + cw / 2) * RES, gy0 + (j + ch / 2) * RES
+                        if adir:
+                            # cells just past the antenna end must be outside the board
+                            if adir[0]:
+                                ie = i + cw + 2 if adir[0] > 0 else i - 3
+                                edge_cells = [(ie, jj) for jj in range(j + 2, j + ch - 2)]
+                            else:
+                                je = j + ch + 2 if adir[1] > 0 else j - 3
+                                edge_cells = [(ii, je) for ii in range(i + 2, i + cw - 2)]
+                            why["free"] += 1
+                            if sum(is_out(*c) for c in edge_cells) < 0.8 * len(edge_cells):
+                                continue
+                            why["edge"] += 1
+                            x0, y0, x1, y1 = gx0 + i * RES, gy0 + j * RES, gx0 + (i + cw) * RES, gy0 + (j + ch) * RES
+                            if any(x0 < fb[2] and fb[0] < x1 and y0 < fb[3] and fb[1] < y1 for fb in fader_boxes):
+                                continue
+                            d = -((cx_ - nrf[0]) ** 2 + (cy_ - nrf[1]) ** 2)   # as far from the nRF as possible
+                        else:
+                            d = (cx_ - ax) ** 2 + (cy_ - ay) ** 2
+                        if best is None or d < best[0]:
+                            best = (d, i, j, cx_, cy_, ang, cw, ch)
+            if best is None:
+                still.append(ref)
+                continue
+            _, i, j, cx_, cy_, ang, cw, ch = best
+            fp = make(ref)     # fresh copy: the trial one was already flipped
+            put(fp, 0, 0, ang, back=True)
+            c = fp.GetBoundingBox(False).GetCenter()
+            fp.Move(pcbnew.VECTOR2I(mm(cx_, cy_).x - c.x, mm(cx_, cy_).y - c.y))
+            for jj in range(j, j + ch):
+                for ii in range(i, i + cw):
+                    occ[jj][ii] = 1
+            placed.add(ref)
+        return still
+
+    blocked = []
+    if side == "left":
+        if place_free(["U504"]):
+            raise SystemExit("no edge position for the BM83 (U504)")
+        b2 = board.FindFootprintByReference("U504").GetBoundingBox(False)
+        blocked.append((pcbnew.ToMM(b2.GetLeft()) - GAP, pcbnew.ToMM(b2.GetTop()) - GAP,
+                        pcbnew.ToMM(b2.GetRight()) + GAP, pcbnew.ToMM(b2.GetBottom()) + GAP))
+        placed.add("U504")
+        # no copper under its antenna (the part of the module outline beyond its pads), both layers
+        bm = board.FindFootprintByReference("U504")
+        b2 = bm.GetBoundingBox(False)
+        pl_, pt_, pr_, pb_ = pads_box(bm)
+        sides = {"l": pl_ - b2.GetLeft(), "r": b2.GetRight() - pr_, "t": pt_ - b2.GetTop(), "b": b2.GetBottom() - pb_}
+        s = max(sides, key=sides.get)
+        L, T, R, B = (pcbnew.ToMM(v) for v in (b2.GetLeft(), b2.GetTop(), b2.GetRight(), b2.GetBottom()))
+        pl, pt, pr, pbm = (pcbnew.ToMM(v) for v in (pl_, pt_, pr_, pb_))
+        area = {"l": (L - 2, T - 2, pl - 0.5, B + 2), "r": (pr + 0.5, T - 2, R + 2, B + 2),
+                "t": (L - 2, T - 2, R + 2, pt - 0.5), "b": (L - 2, pbm + 0.5, R + 2, B + 2)}[s]
+        kz = pcbnew.ZONE(board)
+        kz.SetIsRuleArea(True)
+        kz.SetDoNotAllowTracks(True)
+        kz.SetDoNotAllowVias(True)
+        kz.SetDoNotAllowZoneFills(True)
+        kz.SetDoNotAllowPads(False)
+        kz.SetDoNotAllowFootprints(False)
+        kz.SetLayerSet(ls)
+        kz.SetZoneName("BM83 antenna keep-out")
+        ko = kz.Outline()
+        ko.NewOutline()
+        for x, y in ((area[0], area[1]), (area[2], area[1]), (area[2], area[3]), (area[0], area[3])):
+            ko.Append(pcbnew.FromMM(x), pcbnew.FromMM(y))
+        board.Add(kz)
+    seq = [r for r in seq if r not in placed]
     parked = []
     zone_of = {}
     for ref in seq:
@@ -377,7 +630,12 @@ def main(side):
             x, y, row_h = cursor[z]
             if x + w > zx + zw and x > zx:
                 x, y, row_h = zx, y + row_h, 0.0
-            if y + h > zy + zh:
+            for bx0, by0, bx1, by1 in blocked:   # step past anything already placed in the zone
+                if x < bx1 and bx0 < x + w and y < by1 and by0 < y + h:
+                    x = bx1
+                    if x + w > zx + zw:
+                        x, y, row_h = zx, max(y + row_h, by1), 0.0
+            if y + h > zy + zh or x + w > zx + zw:
                 continue
             c = fp.GetBoundingBox(False).GetCenter()
             fp.Move(pcbnew.VECTOR2I(mm(x + w / 2, y + h / 2).x - c.x, mm(x + w / 2, y + h / 2).y - c.y))
@@ -388,6 +646,9 @@ def main(side):
         else:
             board.Remove(fp)
             parked.append(ref)
+
+    if parked:
+        parked = place_free(parked)
     hole_refs = sorted((r for r in comps if re.fullmatch(r"H\d+", r)), key=lambda r: int(r[1:]))
 
     # ---- case mounting holes: largest free gaps inside the outline ----
@@ -398,6 +659,9 @@ def main(side):
             if crt.OutlineCount():
                 bb = crt.BBox()
                 keepouts.append((pcbnew.ToMM(bb.GetLeft()), pcbnew.ToMM(bb.GetTop()), pcbnew.ToMM(bb.GetRight()), pcbnew.ToMM(bb.GetBottom())))
+    keepouts.append(antenna_keepout)
+    for fr in faders:   # fader bodies sit just above the board (and the cut-outs are inside these)
+        keepouts.append((fr[0], fr[1] + fr[3] / 2 - CUT_W / 2, fr[0] + fr[2], fr[1] + fr[3] / 2 + CUT_W / 2))
     bbox = shape.BBox()
     bx0, by0 = pcbnew.ToMM(bbox.GetX()), pcbnew.ToMM(bbox.GetY())
     bx1, by1 = bx0 + pcbnew.ToMM(bbox.GetWidth()), by0 + pcbnew.ToMM(bbox.GetHeight())

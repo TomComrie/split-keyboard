@@ -22,7 +22,9 @@ STACK = {
     "floor": 2.0, "brace": 3.0, "battery": 8.0, "clear": 1.0,   # brace: rib depth under the battery (features.json)
     "socket": 2.0, "pcb": 1.6,
     "plate_gap": 5.0, "keycap": 15.5,            # front, through the keys
-    "underside": 3.0, "fader_body": 20.0, "panel": 2.0, "knob": 9.0,   # back, through the faders (verify PSM60 body)
+    # back, through a fader (Bourns PSM60 datasheet): the motor hangs 11.2 mm below the 23.8 mm body, through the
+    # PCB cut-out; the frame screws under the top panel; the lever stands 8.2 mm above the frame (knob adds ~4 mm)
+    "motor_below": 9.6, "fader_gap": 1.0, "fader_body": 23.8, "panel": 2.0, "knob": 10.2,
 }
 
 
@@ -118,7 +120,7 @@ def main(side):
               "stroke='#1d232a' stroke-width='1.2'/>")
     for r in faders:
         rect(r, fill="#2b3138", fill_opacity="0.8")
-    label(faders[0][0] + 2, faders[0][1] + 5, "Faders 2 x PSM60 (on the board, top)", fill="#ffffff")
+    label(faders[0][0] + 2, faders[0][1] + 5, "Faders 2 x PSM60 (under the top panel, cabled; PCB cut-out at the motor end)", fill="#ffffff")
     rect(screen, fill="#0f1720", fill_opacity="0.7")
     label(screen[0] + 2, screen[1] + 6, "Screen 43x61", fill="#7fd1ff")
     if toggles:
@@ -170,9 +172,10 @@ def main(side):
                        ("Clearance", s["clear"], "#ffffff"), ("Hot-swap socket", s["socket"], "#9aa6b2"),
                        ("PCB", s["pcb"], "#2f7d4a"), ("PCB to plate", s["plate_gap"], "#ffffff"),
                        ("Switch + keycap", s["keycap"], "#e8eaed")], "Front (through the keys)")
-    back = column(M + 330, [("Case floor", s["floor"], "#b9c0c8"), ("Underside parts", s["underside"], "#d4537e"),
-                            ("PCB", s["pcb"], "#2f7d4a"), ("Fader body", s["fader_body"], "#2b3138"),
-                            ("Top panel", s["panel"], "#b9c0c8"), ("Fader knob", s["knob"], "#e8eaed")],
+    back = column(M + 330, [("Case floor", s["floor"], "#b9c0c8"), ("Motor below the PCB", s["motor_below"], "#2b3138"),
+                            ("PCB (cut-out at the motor)", s["pcb"], "#2f7d4a"), ("Gap", s["fader_gap"], "#ffffff"),
+                            ("Fader body", s["fader_body"], "#2b3138"), ("Top panel", s["panel"], "#b9c0c8"),
+                            ("Lever + knob above the panel", s["knob"], "#e8eaed")],
                   "Back (through the faders)")
     a(f"<text x='{M + 660}' y='{base - 120}' font-size='13'>Stacked back-to-back: ~{front + back:.0f}-{2 * max(front, back):.0f} mm</text>")
     a(f"<text x='{M + 660}' y='{base - 102}'>Front {front:.1f} mm, back {back:.1f} mm: the case is a gentle wedge</text>")

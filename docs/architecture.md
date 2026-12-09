@@ -1,6 +1,6 @@
 # Hardware architecture
 
-Each half is **one PCB** carrying everything: keys, LEDs, the nRF52840, power and USB, the motorized faders, the display connection, and (left half) the audio circuit and toggles. There are no board-to-board connectors or internal cables, apart from the battery lead.
+Each half is **one PCB** carrying everything: keys, LEDs, the nRF52840, power and USB, the motorized faders, the display connection, and (left half) the audio circuit and toggles. There are no board-to-board connectors; the only internal cables are the battery lead and the two fader cables (the faders screw under the top panel and plug into JST XH headers).
 
 The design started modular (separate power, core, fader, audio, display and toggle boards). It was merged into one board per half to cut connectors, cables, standoffs and board count. The schematics still group each former module as a block, numbered by hundreds so a block is easy to find on the board:
 
@@ -9,7 +9,7 @@ The design started modular (separate power, core, fader, audio, display and togg
 | Keys, LEDs, matrix, expander, haptics, buzzer, Hall sensor | below 100 | Both | Keys across the board; small parts under the screen and in the gap below the Z-B row |
 | Power/USB: USB-C host and passthrough, hub, charger, fuel gauge, 3.3 V regulator, LED rail | 200s | Both | Back-edge tab on both halves: USB-C to the computer, power switch, battery connector, hub and charger. Passthrough USB-C: left half on the inner edge below the screen (its controller and ESD beside it), right half on the back-edge tab |
 | Core: nRF52840 module, SWD, reset | 300s | Both | Inner edge above the screen (antenna at the board edge) |
-| Faders: 2 x motorized fader, STM32G031, motor driver, 10 V boost, touch sense | 400s | Both | Faders on top of the back band; electronics underneath |
+| Faders: 2 x motorized fader, STM32G031, motor driver, 10 V boost, touch sense | 400s | Both | Faders above the back band (case-mounted), PCB cut-outs under their motors, cable headers and electronics underneath |
 | Audio: BM83 Bluetooth audio, PCM2912A USB audio, selector, headphone amp, jacks | 500s | Left | Jacks on the inner edge with the passthrough USB-C; BM83 at the outer edge (its antenna well away from the nRF52840's), other parts under the screen and fader band |
 | Display: panel and touch FPC sockets, backlight driver | 600s | Both | Under the screen |
 | Toggles: 4 sub-miniature toggles | 700s | Left | Outer strip |
@@ -61,7 +61,8 @@ Display SPI on P0.13/P0.15/P0.17/P0.20, backlight PWM P0.22, LED data P0.24, shi
 | Host and passthrough USB | GCT USB4105-GF-A USB-C receptacles (through-hole shell legs) |
 | Battery | Molex Micro-Fit 3.0, 3-circuit, positive latch |
 | Headset (left) | 3.5 mm TRRS jack (CTIA) on the inner edge, and a mini-XLR TA4 socket panel-mounted in the case wall beside it, wired to a header |
-| Display panel and touch | FPC sockets to suit the chosen panel |
+| Display panel and touch | Hirose FH12 0.5 mm FPC sockets (8-way, 6-way) as placeholders until the panel is chosen |
+| Faders | JST XH 7-way (track) and 2-way (motor) headers, cabled to the PSM60's snap-in connectors |
 | Expansion | Qwiic / STEMMA QT (JST SH 4-pin) for sensor breakouts |
 | Debug | 10-pin Cortex SWD headers (1.27 mm) for the nRF52840 and each STM32 |
 

@@ -1,13 +1,14 @@
 {
+  "_fader_note": "Faders: Bourns PSM60-082A-103B2 (snap-in connector version), 112 x 13.2 mm frame, screwed under the top panel (M3 x 2). Body 23.8 mm deep below the frame top, motor to 35.0 mm. The PCB has a cut-out under the motor and connector (outer 50 mm of each fader); JST XH headers sit on the underside next to it.",
   "_comment": "Non-key features and component placement in KLE units (1u = 19.05 mm), given in LEFT-half coordinates. Items with mirror=true also appear on the right half at x' = mirrorX - x. Layer: top = visible on the top face, under = inside the case below the PCB.",
   "mirrorX": 11.5,
   "features": [
-    {"type": "fader",   "mirror": true,  "layer": "top", "x": 1.2,  "y": -2.1, "w": 5.6, "h": 0.95, "label": "Fader 1"},
-    {"type": "fader",   "mirror": true,  "layer": "top", "x": 1.2,  "y": -1.1, "w": 5.6, "h": 0.95, "label": "Fader 2"},
+    {"type": "fader",   "mirror": true,  "layer": "top", "x": 1.05, "y": -2.1, "w": 5.88, "h": 0.95, "label": "Fader 1", "motor_end": "outer"},
+    {"type": "fader",   "mirror": true,  "layer": "top", "x": 1.05, "y": -1.1, "w": 5.88, "h": 0.95, "label": "Fader 2", "motor_end": "outer"},
     {"type": "toggles", "mirror": false, "layer": "top", "x": 0,    "y": 0.5,  "w": 1,   "h": 5.25, "count": 4, "label": "Toggles"},
     {"type": "screen",  "mirror": true,  "layer": "top", "x": 8.3, "y": 1.35, "w": 2.25, "h": 3.2, "label": "2.4in touchscreen"},
     {"type": "encoder", "mirror": true,  "layer": "top", "cx": 9.539, "cy": 7.559, "r": 0.45, "label": "Knob"},
-    {"type": "ports",   "mirror": false, "layer": "top", "x": 9.3,  "y": 4.4,  "w": 1.35, "h": 3.15, "label": "Inner-edge ports (left): USB-C host and passthrough, 3.5 mm, mini-XLR. The outline extension is mirrored on the right so the halves still stack"},
+    {"type": "ports",   "mirror": false, "layer": "top", "x": 9.3,  "y": 4.4,  "w": 1.35, "h": 3.15, "label": "Inner-edge ports (left): USB-C passthrough, 3.5 mm, mini-XLR. The outline extension is mirrored on the right so the halves still stack"},
     {"type": "brace",   "mirror": true,  "layer": "under", "width": 8, "depth": 3,
      "arms": [[0.3, -1.9, 9.6, 7.6], [8.4, -2.0, 0.4, 6.4]],
      "label": "Cross brace in the case floor, under the battery; screw bosses at mounting holes along the arms"}

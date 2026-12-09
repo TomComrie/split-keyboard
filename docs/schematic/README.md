@@ -30,7 +30,8 @@ Both halves pass KiCad's electrical rules check with no errors, every symbol pin
 
 Open items:
 
-- Footprints still to draw: the Bourns PSM60 faders (J402/J403), the display panel and touch FPC sockets (J602/J603, once the panel is chosen), and the E-Switch 100SP toggles (SW701-SW704, left).
+- Display FPC sockets (J602/J603) are Hirose FH12 placeholders: change them to suit the chosen panel.
+- The toggle footprint follows E-Switch drawing T111597 (3 pins at 4.70 mm, 1.85 mm holes).
 - Confirm the charger resistor constants (ISET, ILIM, TMR) and the FE1.1s pins against the current datasheet revisions.
 - Mini-XLR pinout for your headphones.
 - Re-sequence the LED chain to suit the routing.
