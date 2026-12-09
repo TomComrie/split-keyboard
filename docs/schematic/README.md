@@ -51,13 +51,22 @@ An independent review of all boards was applied:
 | PCM2912A status pull-ups moved to its own supply (no back-powering when USB is unplugged) | Audio |
 | Display backlight series resistor and logic-level FET (AO3400A) | Display |
 | BM83 reset pull-up; filtered mic bias supply | Audio |
+| P-channel switch (Q401/Q402) ahead of the 10 V boost: with the boost off, nothing leaks through its coil, diode and feedback divider (about 100 uA before) | Faders |
+| SMAJ11A clamp (D402) and an extra 22 uF (C416) at the motor driver's supply, for back-EMF when a fader is pushed by hand | Faders |
+| Second I2C bus (P0.00/P0.01, 4.7k pull-ups R8/R9) for the fader and audio STM32s only | Core, faders, audio |
 
 Firmware rules that came out of the review:
 
 - Ignore `PT_FAULT` while `VBUS_SENSE` is low (its pull-up is only powered from USB).
 - Drive `BT_RST_N` (audio STM32 PA4) as open-drain only; it is shared with the reset supervisor.
 - Hold `MIC_MUTE` low while the PCM2912A reports no USB (`USB_ACTIVE`).
-- Run I2C at 100 kHz, or remove the pull-up jumpers on the Qwiic breakouts. Give the fader and audio STM32s I2C addresses clear of 0x18/0x19, 0x20, 0x36, 0x38, 0x44, 0x5A and 0x60.
+- Main I2C bus (P0.12/P0.07: sensors, touch, fuel gauge, haptics, expander): run at 100 kHz, or remove the pull-up jumpers on the Qwiic breakouts.
+- Second I2C bus (P0.00/P0.01): the fader STM32 and (left) the audio STM32; give them different addresses. P0.00/P0.01 are the 32 kHz crystal pins, so use the RC low-frequency clock (`CONFIG_CLOCK_CONTROL_NRF_K32SRC_RC=y`).
+- I2C bus recovery on both buses: on a timeout, clock SCL up to 9 times until SDA releases, send a STOP and re-initialise. A stuck device then costs one transaction, not the whole bus.
+- One current budget for LEDs and fader motors, on battery as well as USB: the battery protection trips at about 3 A. Cap LED brightness while a fader moves, move one fader at a time (or stagger starts), and limit motor PWM duty.
+- USB current: the passthrough port draws from the same host cable without being counted. Only set `CHG_FAST` when CC sense reports 1.5 A or 3 A, and drop back to 500 mA while a passthrough device is attached to a default-current host.
+- Sleep with the shift-register columns: before deep sleep, latch every 74HC595 output high so any key press raises a row interrupt to wake the nRF52840. Check the sleep current on the bench.
+- Plug the central half (the left: audio and toggles) in for USB typing; the other half's cable then only charges it.
 - Expect per-key LEDs to dim or shift colour on a nearly flat battery (VLED follows the cell).
 
 Still to verify on parts: the buzzer footprint (CUI CMT-8504) against the MLT-8530, and the expander symbol (TCA9555DBR, same pinout as the TSSOP part used).

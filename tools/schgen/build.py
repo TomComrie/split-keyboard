@@ -231,7 +231,7 @@ NRF_PINS = {
     "P1.10": "ENC_A", "P1.13": "ENC_B",
     "AI5": "INT_TOUCH", "AI6": "INT_PROX", "AI7": "INT_ACCEL", "AI4": "INT_EXP", "AI2": "INT_FADER",
     "AI3": "INT_AUDIO", "AI0": "CC1_SENSE", "P0.03": "CC2_SENSE", "NF1": "BUZZER_PWM",
-    "NF2": NC, "XL1": NC, "XL2": NC,
+    "NF2": NC, "XL1": "I2C2_SDA", "XL2": "I2C2_SCL",   # second I2C bus: the two STM32s (no 32 kHz crystal; firmware uses the RC oscillator)
     "VCC": "+3V3", "VDH": "+3V3", "DCH": NC, "GND": "GND", "RST": "NRESET", "VBS": "VBUS_SENSE",
     "D-": "USB_DN", "D+": "USB_DP", "SWD": "SWDIO", "SWC": "SWDCLK",
 }
@@ -266,11 +266,11 @@ def fader():
     b.group("Connector and controller")
     conn(b, "J1", "Micro-Fit 3.0 2x5", MICROFIT[5], FADER_MAP, 5)
     b.add("MCU_ST_STM32G0:STM32G031F6Px", "U1", "STM32G031F6P6", "Package_SO:TSSOP-20_4.4x6.5mm_P0.65mm",
-          {"PB7/PB8": "I2C_SDA", "PB9/PC14": "INT_FADER", "PC15": "BOOST_EN", "VDD": "+3V3", "VSS": "GND",
+          {"PB7/PB8": "I2C2_SDA", "PB9/PC14": "INT_FADER", "PC15": "BOOST_EN", "VDD": "+3V3", "VSS": "GND",
            "PF2": "NRST_F", "PA0": "F1_WIPER", "PA1": "F2_WIPER", "PA2": "AIN1", "PA3": "AIN2",
            "PA4": "BIN1", "PA5": "BIN2", "PA6": "PWMA", "PA7": "PWMB", "PA8/PB0/PB1/PB2": "MOT_STBY",
            "PA9/PA11": "F1_TOUCH", "PA10/PA12": "F2_TOUCH", "PA13": "SWDIO_F", "PA14/PA15": "SWCLK_F",
-           "PB3/PB4/PB5/PB6": "I2C_SCL"})
+           "PB3/PB4/PB5/PB6": "I2C2_SCL"})
     b.C("C1", "4.7uF", "+3V3", "GND", "0805")
     b.C("C2", "100nF", "+3V3", "GND")
     b.C("C3", "100nF", "NRST_F", "GND")
@@ -279,16 +279,25 @@ def fader():
     for n in ("VSYS", "+3V3", "GND", "+10V"):
         b.flag(n)
 
+    b.group("Boost input switch (true off: no leak through L1/D1 and the feedback divider)")
+    b.note("Q1 cuts VSYS to the boost when BOOST_EN is low. R8/C15 slow the turn-on to limit inrush into the output capacitors.")
+    b.add("Transistor_FET:AO3401A", "Q1", "AO3401A (boost input switch)", SOT23,
+          {"G": "BOOST_PG", "S": "VSYS", "D": "BOOST_VIN"})
+    b.R("R7", "100k", "VSYS", "BOOST_PG")
+    b.C("C15", "47nF", "VSYS", "BOOST_PG")
+    b.R("R8", "10k", "BOOST_PG", "BOOST_PGD")
+    b.add("Transistor_FET:2N7002", "Q2", "2N7002", SOT23, {"G": "BOOST_EN", "S": "GND", "D": "BOOST_PGD"})
+
     b.group("10 V boost (MT3608)")
     b.add("keyboard:MT3608", "U3", "MT3608", "",
-          {"IN": "VSYS", "GND": "GND", "EN": "BOOST_EN", "SW": "BOOST_SW", "FB": "BOOST_FB", "NC": NC},
+          {"IN": "BOOST_VIN", "GND": "GND", "EN": "BOOST_EN", "SW": "BOOST_SW", "FB": "BOOST_FB", "NC": NC},
           LCSC="C84817")
     b.R("R1", "100k", "BOOST_EN", "GND")
-    b.add("Device:L", "L1", "22uH 3A", "Inductor_SMD:L_Bourns_SRN6045TA", {"1": "VSYS", "2": "BOOST_SW"})
+    b.add("Device:L", "L1", "22uH 3A", "Inductor_SMD:L_Bourns_SRN6045TA", {"1": "BOOST_VIN", "2": "BOOST_SW"})
     b.add("Device:D_Schottky", "D1", "SS34", "Diode_SMD:D_SMA", {"A": "BOOST_SW", "K": "+10V"})
     b.R("R2", "34k 1%", "+10V", "BOOST_FB")
     b.R("R3", "2.2k 1%", "BOOST_FB", "GND")
-    b.C("C4", "22uF 10V", "VSYS", "GND", "1206")
+    b.C("C4", "22uF 10V", "BOOST_VIN", "GND", "1206")
     b.C("C5", "22uF 25V", "+10V", "GND", "1206")
 
     b.group("Motor driver (TB6612FNG)")
@@ -298,6 +307,10 @@ def fader():
            "AIN1": "AIN1", "AIN2": "AIN2", "PWMA": "PWMA", "BIN1": "BIN1", "BIN2": "BIN2", "PWMB": "PWMB"})
     b.C("C6", "10uF 25V", "+10V", "GND", "1206")
     b.C("C7", "100nF", "+10V", "GND")
+    b.note("D2 and C16 absorb back-EMF when a fader is pushed by hand (the boost can't sink current). "
+           "SMAJ11A breaks down at 12.2-13.5 V, under the TB6612FNG's 15 V VM limit and above the 9.9 V rail.")
+    b.add("Device:D_Zener", "D2", "SMAJ11A (TVS, at VM)", "Diode_SMD:D_SMA", {"K": "+10V", "A": "GND"})
+    b.C("C16", "22uF 25V", "+10V", "GND", "1206")
     b.C("C8", "100nF", "+3V3", "GND")
     b.R("R4", "100k", "MOT_STBY", "GND")
 
@@ -337,11 +350,11 @@ def audio():
     b.add("Power_Supervisor:MCP120-xxxxTT", "U3", "MCP120T-300I/TT", SOT23,
           {"~{RST}": "BT_RST_N", "VDD": "BT_VBAT", "VSS": "GND"})
     b.add("MCU_ST_STM32G0:STM32G031F6Px", "U8", "STM32G031F6P6", "Package_SO:TSSOP-20_4.4x6.5mm_P0.65mm",
-          {"PB7/PB8": "I2C_SDA", "PB9/PC14": "INT_AUDIO", "PC15": "BT_MFB", "VDD": "+3V3A", "VSS": "GND",
+          {"PB7/PB8": "I2C2_SDA", "PB9/PC14": "INT_AUDIO", "PC15": "BT_MFB", "VDD": "+3V3A", "VSS": "GND",
            "PF2": "NRST_A", "PA0": "AUD_SEL", "PA1": "AMP_MUTE", "PA2": "BT_RXD", "PA3": "BT_TXD",
            "PA4": "BT_RST_N", "PA5": "BT_WAKE", "PA6": "USB_ACTIVE", "PA7": "MIC_MUTE",
            "PA8/PB0/PB1/PB2": "PCM_PLAY", "PA9/PA11": "PCM_REC", "PA10/PA12": NC, "PA13": "SWDIO_A",
-           "PA14/PA15": "SWCLK_A", "PB3/PB4/PB5/PB6": "I2C_SCL"})
+           "PA14/PA15": "SWCLK_A", "PB3/PB4/PB5/PB6": "I2C2_SCL"})
     b.C("C4", "4.7uF", "+3V3A", "GND", "0805")
     b.C("C5", "100nF", "+3V3A", "GND")
     b.C("C6", "100nF", "NRST_A", "GND")
@@ -508,6 +521,9 @@ def main(side):
           {"1": "NRESET", "2": "GND"})
     b.R("R1", "4.7k", "+3V3", "I2C_SDA")
     b.R("R2", "4.7k", "+3V3", "I2C_SCL")
+    b.note("I2C2 (P0.00/P0.01) carries only the fader and audio STM32s, so a stuck sensor bus can't stop the faders and vice versa.")
+    b.R("R8", "4.7k", "+3V3", "I2C2_SDA")
+    b.R("R9", "4.7k", "+3V3", "I2C2_SCL")
     b.R("R3", "10k", "+3V3", "FG_ALRT")
     b.R("R4", "10k", "+3V3", "INT_PROX")
     b.R("R5", "10k", "+3V3", "INT_ACCEL")

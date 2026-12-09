@@ -47,7 +47,7 @@ Each half is a single PCB carrying all of the electronics below (the left half a
 | Screen | 2.4" 240x320 IPS, ST7789 or ILI9341 + FT6336U capacitive touch (two-finger gestures) | SPI display, I2C touch, backlight PWM via MOSFET |
 | Faders | 2 x Bourns PSM60 60 mm motorized fader (ALPS RS60N11M9 is end-of-life) | On the back of each board |
 | Audio | Bluetooth (Microchip BM83) and USB (PCM2912A) sources, 3.5 mm TRRS and mini-XLR TA4 outputs | Left half |
-| Fader controller | STM32G031 (TSSOP-20) running the motor control loop, MT3608 boost to ~10 V (enable-gated), TB6612FNG dual H-bridge | Talks to the nRF52840 over I2C; boost off when faders idle |
+| Fader controller | STM32G031 (TSSOP-20) running the motor control loop, MT3608 boost to ~10 V behind a P-channel load switch, TB6612FNG dual H-bridge with a TVS clamp | Own I2C bus to the nRF52840; boost fully disconnected when faders idle |
 | Encoder | EC11, 12.5-15 mm shaft, low knob | Push switch in the matrix |
 | Toggles (left) | Sub-miniature toggles in a 3 mm well, 3D-printed flip guards | |
 | Sensors | VCNL4040 (light + proximity), LIS3DH (accelerometer), SHT40 (temp/humidity) on Qwiic breakouts; DRV5032 (Hall, travel mode) on the main board | All on the shared I2C bus |
@@ -64,12 +64,13 @@ Travel-mode detection: the halves are mirror images and stack mirrored, so each 
 | Encoder A/B | 2 |
 | Display SPI (SCK, MOSI, CS, DC) | 4 |
 | Shared I2C (touch, sensors, fuel gauge, haptics, GPIO expander) | 2 |
+| Second I2C (fader and audio STM32s) | 2 |
 | Interrupts (touch, proximity, accelerometer, expander) | 4 |
 | RGB data | 1 |
 | Fader controller interrupt (faders handled by an STM32 over I2C) | 1 |
 | USB VBUS sense, CC sense (ADC) | 1 + 2 |
 | Display backlight PWM, buzzer PWM | 2 |
-| **Direct GPIO total** | **~28 (pin assignment in docs/architecture.md, 3 spare)** |
+| **Direct GPIO total** | **~30 (pin assignment in docs/architecture.md, 1 spare)** |
 | On a TCA9555 I2C GPIO expander (main board) | Toggles x4, display reset, touch reset, LED rail enable, charge status, power-good, fuel-gauge alert, Hall sensor |
 
 ADC use: 2 of the nRF52840's 8 analog inputs. The pin assignment is in docs/architecture.md.

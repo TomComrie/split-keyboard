@@ -50,7 +50,7 @@ Mic (TRRS or TA4) ── bias + coupling ──┬── PCM2912A mic in
 
 ## nRF52840 pin assignment (E73 pad names)
 
-Display SPI on P0.13/P0.15/P0.17/P0.20, backlight PWM P0.22, LED data P0.24, shift register P0.06/P0.08/P0.26, I2C P0.12/P0.07, rows P1.00/P1.02/P1.04/P1.06/P1.09/P1.11, encoder P1.10/P1.13, interrupts P0.29 (touch), P0.30 (proximity), P0.31 (accelerometer), P0.28 (expander), P0.04 (faders), P0.05 (audio), USB-C CC sense on AIN0/AIN1 (P0.02/P0.03), buzzer P0.09 (NFC pin used as GPIO). Spare: P0.10, P0.00, P0.01.
+Display SPI on P0.13/P0.15/P0.17/P0.20, backlight PWM P0.22, LED data P0.24, shift register P0.06/P0.08/P0.26, I2C P0.12/P0.07, rows P1.00/P1.02/P1.04/P1.06/P1.09/P1.11, encoder P1.10/P1.13, interrupts P0.29 (touch), P0.30 (proximity), P0.31 (accelerometer), P0.28 (expander), P0.04 (faders), P0.05 (audio), USB-C CC sense on AIN0/AIN1 (P0.02/P0.03), buzzer P0.09 (NFC pin used as GPIO), second I2C bus to the fader and audio STM32s on P0.00 (SDA) / P0.01 (SCL). Spare: P0.10.
 
 `VBUS_SENSE` feeds the nRF52840's USB supply pin through a ferrite bead (no resistor: the nRF draws a few mA from it).
 

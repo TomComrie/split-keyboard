@@ -109,6 +109,8 @@ The TB4M mounts in the case wall and is wired to the audio module with short lea
 | Boost converter | MT3608 | 2 | 4 | ~$0.10 est. | OK | £1 | [LCSC](https://www.lcsc.com/search?q=MT3608) |
 | Boost inductor | 22 µH, 3 A saturation | 2 | 4 | ~$0.30 est. | OK | £1 | [LCSC](https://www.lcsc.com/search?q=22uH%203A%20inductor) |
 | Boost diode | SS34 | 2 | 4 | ~$0.03 est. | OK | £1 | [LCSC](https://www.lcsc.com/search?q=SS34) |
+| Motor supply clamp | SMAJ11A TVS (SMA) | 2 | 4 | ~$0.05 est. | OK | £1 | [LCSC](https://www.lcsc.com/search?q=SMAJ11A) |
+| Boost input switch | AO3401A + 2N7002 (SOT-23), 22 uF 25 V 1206 extra bulk at the motor driver | 2 sets | 4 sets | ~$0.15 est. | OK | £1 | [LCSC](https://www.lcsc.com/search?q=AO3401A) |
 | Touch-sense IC | AT42QT1010-TSHR (SOT-23-6) | 4 | 6 | £0.62 (Farnell UK), $1.22 (LCSC) | OK | £4 | [Farnell UK](https://uk.farnell.com/microchip/at42qt1010-tshr/touch-sensor-single-key-sot-23/dp/2695479) |
 | | | | | | | **£86** | |
 
