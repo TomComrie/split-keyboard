@@ -8,7 +8,7 @@ A wireless, split, column-staggered mechanical keyboard with motorized faders, t
 
 ### Layout
 
-- Two separate halves, mirror-symmetric outline, independent PCBs (`pcb/left`, `pcb/right`).
+- Two separate halves, mirror-symmetric outline, one PCB per half (`pcb/main-left`, `pcb/main-right`).
 - Column stagger: middle finger highest, pinky and outer columns 0.5u lower, ring and index 0.25u lower.
 - Full UK ISO alphanumerics, split 1-5 / 6-= (T|Y, G|H, B|N). Function row F1-F12 with a 0.25u gap above the number row.
 - All keys are 1u (no stabilizers).
@@ -68,7 +68,7 @@ Travel-mode detection: the halves are mirror images and stack mirrored, so each 
 | Fader controller interrupt (faders handled by an STM32 over I2C) | 1 |
 | USB VBUS sense, CC sense (ADC) | 1 + 2 |
 | Display backlight PWM, buzzer PWM | 2 |
-| **Direct GPIO total** | **~28 (the core connector carries 40 pins including power)** |
+| **Direct GPIO total** | **~28 of the E73's 43 I/O pads** |
 | On a TCA9555 I2C GPIO expander (main board) | Toggles x4, display reset, touch reset, LED rail enable, charge status, power-good, fuel-gauge alert, Hall sensor |
 
 ADC use: 2 of the nRF52840's 8 analog inputs. The pin assignment is in docs/architecture.md.
@@ -169,4 +169,4 @@ powershell -ExecutionPolicy Bypass -File tools/render-layout.ps1
 
 ## Status
 
-Design and planning. Next step: samples and bench tests, then schematic capture.
+Schematics and component placement done for both halves (ERC clean; DRC clean apart from unrouted connections). Next: footprints for the faders, display FPC and toggles, then routing. Samples and bench tests can run in parallel.
