@@ -14,6 +14,13 @@ fp-info-cache
 **/gerbers/
 *.zip
 
+# LTspice outputs (regenerate with sim/run.py)
+sim/*.raw
+sim/*.log
+sim/*.db
+sim/*.net
+sim/_*
+
 # 3D print slicer output
 *.gcode
 *.3mf.bak

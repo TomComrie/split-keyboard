@@ -1,0 +1,17 @@
+* Audio bias points (left half): microphone bias (R520/C531/R517), headphone amp UVP divider (R514/R515).
+* Electret capsule modelled as a constant current sink (0.2-0.5 mA covers common headset mics).
+.param imic=0.4m
+.step param imic list 0.2m 0.4m 0.5m
+V3 p3v3a 0 3.3
+R520 p3v3a mic_vb 1k
+C531 mic_vb 0 10u
+R517 mic_vb mic_in 2.2k
+Imic mic_in 0 {imic}
+* TPA6138A2 UVP pin: shuts down below 1.25 V (datasheet)
+R514 p3v3a amp_uvp 100k
+R515 amp_uvp 0 75k
+.tran 0 200m 0 100u
+.meas TRAN v_mic FIND V(mic_in) AT 200m
+.meas TRAN v_uvp FIND V(amp_uvp) AT 200m
+.meas TRAN vdd_trip PARAM 1.25*(100k+75k)/75k
+.end

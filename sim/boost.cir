@@ -1,0 +1,114 @@
+* Fader 10 V supply: input load switch (Q401/Q402), MT3608 boost, motor driver supply rail.
+* The MT3608 has no SPICE model: it is modelled behaviourally as a 1.2 MHz peak-current-mode
+* boost with a 0.6 V reference, internal soft start and a 4 A switch limit (datasheet figures).
+* Ceramic capacitors are derated to about 55% for DC bias at 10 V (25 V 1206 parts).
+.include models.lib
+.param bv=12.85 isled=4.3e-19
+.param vbat=3.7 cmiller=22n
+.step param vbat list 3.4 4.2
+
+* Battery through cell resistance, protection FETs and wiring; VSYS bulk
+Vbat bat 0 {vbat}
+Rbat bat vsys 0.15
+C205 vsys 0 10u Rser=5m
+
+* BOOST_EN from the fader STM32: low until 1 ms
+Ven boost_en 0 PWL(0 0 1m 0 1.001m 3.3)
+R401 boost_en 0 100k
+* R409/C417 delay the MT3608 enable (~4.5 ms) until the input switch is fully on
+R409 boost_en en_d 100k
+C417 en_d 0 100n
+
+* Input load switch: Q401 AO3401A high side, Q402 2N7002 gate pull-down; C415 gate-to-drain (Miller) sets the turn-on slew rate
+M401 boost_vin boost_pg vsys AO3401A
+R407 vsys boost_pg 100k
+C415 boost_pg boost_vin {cmiller}
+R408 boost_pg boost_pgd 10k
+M402 boost_pgd boost_en 0 N2N7002
+C404 boost_vin 0 22u Rser=5m
+
+* Power stage: L401 22 uH (DCR 84 mOhm), internal switch, D401 SS34
+L401 boost_vin sw 22u Rser=0.084
+S1 sw 0 drv 0 SWMT
+D401 sw vm SS34
+C405 vm 0 12u Rser=5m
+C406 vm 0 5.5u Rser=5m
+C416 vm 0 12u Rser=5m
+C407 vm 0 100n
+D402 0 vm SMAJ11A
+R402 vm fb 34k
+R403 fb 0 2.2k
+
+* ---- MT3608 behavioural controller ----
+* enabled when EN > 1.2 V and IN above 2.0 V (UVLO)
+Ben en 0 V=if(V(en_d)>1.2 & V(boost_vin)>2.0, 1, 0)
+* soft-start reference (about 1 ms)
+Bref r0 0 V=0.6*V(en)
+Rref r0 ref 2k
+Cref ref 0 220n
+* transconductance error amp with type II compensation
+Gea 0 comp value={V(en)*100u*(V(ref)-V(fb))}
+Rc comp cz 150k
+Cc cz 0 1n
+Cp comp 0 10p
+Dcl comp clampv DCL
+Vcl clampv 0 0.45
+.model DCL D(Ron=1 Roff=1G Vfwd=0)
+Sclr comp 0 enb 0 SWMT
+Benb enb 0 V=1-V(en)
+* clock, ramp, current sense (0.1 V/A), slope compensation
+Vramp ramp 0 PULSE(0 1 0 823n 5n 0 833.33n)
+Bclk clk 0 V=if(V(ramp)<0.03, 1, 0)
+Bisn isn 0 V=0.1*I(L401)+0.05*V(ramp)
+* turn off at the peak current (comp clamped to 0.4 V = 4 A limit), or at 90% duty
+Brst rst 0 V=if(V(isn)>min(max(V(comp),0),0.4) | V(ramp)>0.9, 1, 0)
+* SR latch (LTspice digital primitive): set by the clock, reset by the current comparator or when disabled
+Bset set 0 V=if(V(clk)>0.5 & V(en)>0.5, 1, 0)
+Bres res 0 V=if(V(rst)>0.5 | V(en)<0.5, 1, 0)
+Aq set res 0 0 0 qb q 0 SRFLOP Trise=2n Tfall=2n
+Bdrv drv 0 V=if(V(q)>0.5 & V(rst)<0.5, 1, 0)
+
+* Motor driver load: idle, one fader moving, two faders accelerating, both stalled against a finger, idle
+Bload vm 0 I={if(V(vm)>2, 1, V(vm)/2)}*table(time, 0,2m, 9m,2m, 9.001m,250m, 11m,250m, 11.001m,600m, 13m,600m, 13.001m,1.0, 15m,1.0, 15.001m,0.05)
+Rtb vm 0 100k
+
+* ---- the same boost WITHOUT the input switch (before the fix), boost disabled ----
+Vbat2 bat2 0 {vbat}
+Lold bat2 swo 22u Rser=0.084
+Dold swo vmo SS34
+Cold vmo 0 30u
+R2old vmo fbo 34k
+R3old fbo 0 2.2k
+
+.tran 0 17m 0 5n
+.options plotwinsize=0
+
+.meas TRAN i_off_now AVG -I(Vbat) FROM 0.4m TO 0.9m
+.meas TRAN v_old_rail FIND V(vmo) AT 0.9m
+.meas TRAN i_old_leak FIND V(vmo)/36.2k AT 0.9m
+.meas TRAN i_inrush_peak MAX -I(Vbat) FROM 1m TO 8.5m
+.meas TRAN i_pk_a MAX -I(Vbat) FROM 1m TO 1.6m
+.meas TRAN i_pk_b MAX -I(Vbat) FROM 1.6m TO 5m
+.meas TRAN i_pk_c MAX -I(Vbat) FROM 5m TO 8.5m
+.meas TRAN t_vin_90 WHEN V(boost_vin)=0.9*{vbat} RISE=1
+.meas TRAN t_en_ok WHEN V(en)=0.5 RISE=1
+.meas TRAN ilpk_start MAX I(L401) FROM 1m TO 8.5m
+.meas TRAN p_q401_pk MAX -V(vsys,boost_vin)*Id(M401) FROM 1m TO 8.5m
+.meas TRAN t_rail_9v WHEN V(vm)=9.5 RISE=1
+.meas TRAN v_rail_idle FIND V(vm) AT 8.9m
+.meas TRAN v_rail_025a AVG V(vm) FROM 10.5m TO 11m
+.meas TRAN ibat_025a AVG -I(Vbat) FROM 10.5m TO 11m
+.meas TRAN v_rail_06a AVG V(vm) FROM 12.5m TO 13m
+.meas TRAN ibat_06a AVG -I(Vbat) FROM 12.5m TO 13m
+.meas TRAN v_rail_min MIN V(vm) FROM 9m TO 15m
+.meas TRAN v_rail_max MAX V(vm) FROM 9m TO 17m
+.meas TRAN i_tvs_avg AVG -I(D402) FROM 9m TO 17m
+.meas TRAN v_rail_1a AVG V(vm) FROM 14.5m TO 15m
+.meas TRAN ripple_1a PP V(vm) FROM 14.5m TO 15m
+.meas TRAN il_peak MAX I(L401) FROM 9m TO 15m
+.meas TRAN ibat_1a AVG -I(Vbat) FROM 14.5m TO 15m
+.meas TRAN pin_1a AVG -V(bat)*I(Vbat) FROM 14.5m TO 15m
+.meas TRAN pout_1a AVG V(vm)*1.0 FROM 14.5m TO 15m
+.meas TRAN eff_1a PARAM pout_1a/pin_1a
+.meas TRAN p_q401_1a AVG -V(vsys,boost_vin)*Id(M401) FROM 14.5m TO 15m
+.end

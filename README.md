@@ -161,6 +161,7 @@ On USB the firmware caps total LED current from the advertised USB-C current (ab
 | `docs/bom.md` | Purchasing list with part numbers and links |
 | `pcb/` | KiCad projects `main-left` and `main-right` (one board per half), plus the shared part library `lib` |
 | `docs/mockup-*.svg`, `docs/renders/` | Dimensioned mockups and 3D renders of each half |
+| `sim/`, `docs/simulation.md` | LTspice netlists for the power, fader, audio and interface circuits, and their results |
 | `case/` | Case and plate models |
 | `firmware/` | ZMK configuration |
 

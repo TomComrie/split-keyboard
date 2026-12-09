@@ -1,0 +1,65 @@
+* LED rail and battery input (power block): reverse-polarity FET Q201, USB/battery load sharing
+* (D201 SS54, Q202 AO3401A), LED switch Q203/Q204, VLED bulk C211.
+* Sequence: battery only; LEDs on at 1 ms; USB plugged in at 5 ms; unplugged at 15 ms; LEDs off at 22 ms.
+.include models.lib
+.param bv=12.85 isled=4.3e-19
+.param iled=2.5 vcell=3.7
+.step param iled list 0.12 0.5 2.5
+.step param vcell list 3.3 4.2
+
+* Cell (internal resistance), connector, reverse-polarity P-FET (S=+BATT, D=BATT_RAW)
+Vcell cell 0 {vcell}
+Rcell cell batt_raw 0.05
+M201 batt_raw q1g batt SI2333
+R213 q1g 0 10k
+C206 batt 0 10u
+* rest of the keyboard on the battery side (charger power path, regulators): ~60 mA
+Isys batt 0 60m
+
+* USB: 5 V through cable, PTC fuse and ferrite; plugged 5-15 ms
+Vusb usb 0 PWL(0 0 5m 0 5.05m 5 15m 5 15.05m 0)
+Rcable usb vbus 0.2
+Rplug usb 0 1Meg
+C203 vbus 0 7u
+R210 vbus 0 100k
+Ihub vbus 0 PWL(0 0 5m 0 5.05m 0.15 15m 0.15 15.05m 0)
+
+* Load sharing: D201 from VBUS; Q202 (D=+BATT, G=VBUS, S=VLED_SRC) conducts only without USB
+D201 vbus vled_src SS54
+M202 batt vbus vled_src AO3401A
+
+* LED switch: Q203 (S=VLED_SRC, D=VLED), Q204 pulls its gate low when LED_EN is high
+M203 vled q3g vled_src AO3401A
+R211 q3g vled_src 100k
+C210 q3g vled_src 10n
+M204 q3g led_en 0 N2N7002
+Ven led_en 0 PWL(0 0 1m 0 1.01m 3.3 22m 3.3 22.01m 0)
+R212 led_en 0 10k
+C211 vled 0 100u Rser=10m
+* SK6812MINI-E chain: draws its current once VLED is above ~2.5 V
+Bled vled 0 I={iled}*min(1, max(0, (V(vled)-2.5)/0.5))
+
+* ---- reverse-inserted battery: same FET, cell reversed ----
+Vcellr 0 cellr {vcell}
+Rcellr cellr batt_rawr 0.05
+M201r batt_rawr q1gr battr SI2333
+R213r q1gr 0 10k
+Rsysr battr 0 60
+
+.tran 0 25m 0 1u
+.meas TRAN vled_batt AVG V(vled) FROM 4m TO 5m
+.meas TRAN vled_usb AVG V(vled) FROM 14m TO 15m
+.meas TRAN vled_min_unplug MIN V(vled) FROM 15m TO 17m
+.meas TRAN vled_min_plug MIN V(vled) FROM 5m TO 7m
+.meas TRAN p_q201_batt AVG V(batt_raw,batt)*Id(M201) FROM 4m TO 5m
+.meas TRAN p_q202_batt AVG V(batt,vled_src)*Id(M202) FROM 4m TO 5m
+.meas TRAN p_q203_batt AVG -V(vled_src,vled)*Id(M203) FROM 4m TO 5m
+.meas TRAN p_q203_usb AVG -V(vled_src,vled)*Id(M203) FROM 14m TO 15m
+.meas TRAN p_d201_usb AVG V(vbus,vled_src)*I(D201) FROM 14m TO 15m
+.meas TRAN i_q202_usb AVG Id(M202) FROM 14m TO 15m
+.meas TRAN i_cell_batt AVG -I(Vcell) FROM 4m TO 5m
+.meas TRAN i_usb AVG -I(Vusb) FROM 14m TO 15m
+.meas TRAN vled_off AVG V(vled) FROM 24.5m TO 25m
+.meas TRAN i_reverse AVG I(Vcellr) FROM 4m TO 5m
+.meas TRAN v_reverse_batt AVG V(battr) FROM 4m TO 5m
+.end

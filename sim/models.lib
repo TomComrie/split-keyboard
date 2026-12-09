@@ -1,0 +1,33 @@
+* Device models for the keyboard simulations.
+* Fitted to datasheet figures, not vendor models. MOSFET on-resistance uses the
+* datasheet MAXIMUM at -4.5 V / -2.5 V gate drive, so conduction losses are worst case.
+
+* AO3401A P-channel 30 V: Rds(on) max 60 mOhm @ -4.5 V, 85 mOhm @ -2.5 V, Vth typ -0.9 V
+.model AO3401A VDMOS(pchan Vto=-0.9 Kp=13.9 Rd=0.03 Rs=0.01 Lambda=0.01 Cgdmax=150p Cgdmin=40p Cgs=600p Cjo=150p Is=1e-11 Rb=0.02 BV=30)
+
+* Si2333CDS P-channel 12 V: Rds(on) max 32 mOhm @ -4.5 V, 45 mOhm @ -2.5 V, Vth -0.7 V
+.model SI2333 VDMOS(pchan Vto=-0.7 Kp=22.5 Rd=0.015 Rs=0.005 Lambda=0.01 Cgdmax=300p Cgdmin=80p Cgs=900p Cjo=300p Is=1e-11 Rb=0.02 BV=12)
+
+* AO3400A N-channel 30 V: Rds(on) max 33 mOhm @ 4.5 V, 52 mOhm @ 2.5 V, Vth 1.0 V
+.model AO3400A VDMOS(Vto=1.0 Kp=21 Rd=0.012 Rs=0.007 Lambda=0.01 Cgdmax=120p Cgdmin=30p Cgs=500p Cjo=100p Is=1e-11 Rb=0.02 BV=30)
+
+* 2N7002 N-channel 60 V small-signal: Rds(on) about 2-3 Ohm @ 4.5 V, Vth 1.6 V
+.model N2N7002 VDMOS(Vto=1.6 Kp=0.5 Rd=0.8 Rs=0.4 Lambda=0.02 Cgdmax=8p Cgdmin=2p Cgs=25p Cjo=10p Is=1e-12 BV=60)
+
+* SS54 Schottky 5 A 40 V: Vf about 0.41 V @ 2.5 A, 0.50 V @ 5 A
+.model SS54 D(Is=20u Rs=0.03 N=1.1 Cjo=500p M=0.5 BV=40 Ibv=1m)
+
+* SS34 Schottky 3 A 40 V: Vf about 0.45 V @ 1 A
+.model SS34 D(Is=10u Rs=0.04 N=1.1 Cjo=300p M=0.5 BV=40 Ibv=1m)
+
+* MOSFET body diode in the TB6612FNG outputs (approximate)
+.model BODY D(Is=1e-12 N=1.0 Rs=0.1 Cjo=50p)
+
+* SMAJ11A TVS: breakdown 12.2-13.5 V at 1 mA (BV is set per run), 18.2 V clamp at 22 A
+.model SMAJ11A D(Is=1e-12 N=1 Rs=0.24 BV={bv} Ibv=1m Cjo=1n)
+
+* White backlight LED: about 2.9 V @ 5 mA, 3.08 V @ 20 mA (typical bin; Is is stepped for other bins)
+.model WLED D(Is={isled} N=3 Rs=5 Cjo=50p)
+
+* Voltage-controlled switch for behavioural switch-mode stages
+.model SWMT SW(Ron=0.12 Roff=10Meg Vt=0.5 Vh=0)

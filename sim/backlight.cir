@@ -1,0 +1,19 @@
+* Display backlight: panel LEDs (anode at +3V3) -> R602 -> Q601 AO3400A (gate from DISP_BL_PWM, 3.3 V).
+* A 2.4" IPS panel typically has 4 white LEDs in parallel and wants 60-80 mA in total.
+* Stepped: R602 value, and the LED forward-voltage bin (Is): typical, low-Vf bin, high-Vf bin.
+.include models.lib
+.param bv=12.85 isled=4.3e-19 r2=10
+.step param r2 list 0.01 2.2 4.7 10
+.step param isled list 4.3e-19 1.3e-18 1.4e-19
+V3 p3v3 0 3.3
+Dled1 p3v3 k WLED
+Dled2 p3v3 k WLED
+Dled3 p3v3 k WLED
+Dled4 p3v3 k WLED
+R602 k kd {r2}
+M601 kd g 0 AO3400A
+Vg g 0 3.3
+.tran 0 2m 0 10u
+.meas TRAN i_backlight FIND I(R602) AT 2m
+.meas TRAN vf FIND V(p3v3,k) AT 2m
+.end

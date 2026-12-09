@@ -54,6 +54,7 @@ An independent review of all boards was applied:
 | P-channel switch (Q401/Q402) ahead of the 10 V boost: with the boost off, nothing leaks through its coil, diode and feedback divider (about 100 uA before) | Faders |
 | SMAJ11A clamp (D402) and an extra 22 uF (C416) at the motor driver's supply, for back-EMF when a fader is pushed by hand | Faders |
 | Second I2C bus (P0.00/P0.01, 4.7k pull-ups R8/R9) for the fader and audio STM32s only | Core, faders, audio |
+| From simulation ([../simulation.md](../simulation.md)): boost input switch soft start moved gate-to-drain (C415 22 nF) and MT3608 enable delayed ~4.5 ms (R409/C417); main I2C pull-ups 2.2k; backlight resistor 4.7 ohm | Faders, main, display |
 
 Firmware rules that came out of the review:
 
@@ -63,7 +64,7 @@ Firmware rules that came out of the review:
 - Main I2C bus (P0.12/P0.07: sensors, touch, fuel gauge, haptics, expander): run at 100 kHz, or remove the pull-up jumpers on the Qwiic breakouts.
 - Second I2C bus (P0.00/P0.01): the fader STM32 and (left) the audio STM32; give them different addresses. P0.00/P0.01 are the 32 kHz crystal pins, so use the RC low-frequency clock (`CONFIG_CLOCK_CONTROL_NRF_K32SRC_RC=y`).
 - I2C bus recovery on both buses: on a timeout, clock SCL up to 9 times until SDA releases, send a STOP and re-initialise. A stuck device then costs one transaction, not the whole bus.
-- One current budget for LEDs and fader motors, on battery as well as USB: the battery protection trips at about 3 A. Cap LED brightness while a fader moves, move one fader at a time (or stagger starts), and limit motor PWM duty.
+- One current budget for LEDs and fader motors, on battery as well as USB: the battery protection trips at about 3 A. Keep total motor current at or under about 0.4 A on the 10 V rail (simulated: 0.6 A already draws 3 A from a 3.4 V cell). Cap LED brightness while a fader moves, move one fader at a time (or stagger starts), and limit motor PWM duty.
 - USB current: the passthrough port draws from the same host cable without being counted. Only set `CHG_FAST` when CC sense reports 1.5 A or 3 A, and drop back to 500 mA while a passthrough device is attached to a default-current host.
 - Sleep with the shift-register columns: before deep sleep, latch every 74HC595 output high so any key press raises a row interrupt to wake the nRF52840. Check the sleep current on the bench.
 - Plug the central half (the left: audio and toggles) in for USB typing; the other half's cable then only charges it.

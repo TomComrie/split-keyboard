@@ -1,0 +1,50 @@
+* Back-EMF: a fader pushed by hand while the TB6612FNG is in standby and the boost is off.
+* The motor runs as a generator; its current flows through the driver's body diodes into the
+* 10 V rail, which the boost can't sink. Compared with and without D402 (SMAJ11A) + C416.
+* Motor: winding resistance and inductance are estimates for a small 10 V fader motor (verify on the PSM60).
+.include models.lib
+.param bv=12.85 isled=4.3e-19
+.param emf=16
+.step param emf list 12 16 20 25
+.step param bv list 12.2 13.5
+
+* generator voltage while the knob is shoved: ramps up over 20 ms, held 50 ms, released
+Vemf e1 b PWL(0 0 10m 0 30m {emf} 80m {emf} 100m 0)
+Rm a e2 12
+Lm e2 e1 2m
+* TB6612FNG output body diodes (upper to VM, lower from GND)
+Dua a vm BODY
+Dub b vm BODY
+Dla 0 a BODY
+Dlb 0 b BODY
+* rail with the fix: C405 + C406 + C416 (derated) + C407, D402 clamp, feedback divider, driver standby current
+C405 vm 0 12u Rser=5m
+C406 vm 0 5.5u Rser=5m
+C416 vm 0 12u Rser=5m
+C407 vm 0 100n
+D402 0 vm SMAJ11A
+Rdiv vm 0 36.2k
+* boost output diode (blocks back-feed into VSYS); boost off, input switch off
+D401 sw vm SS34
+Rsw sw 0 1Meg
+
+* ---- the same rail before the fix: no clamp, no C416 ----
+Vemf2 f1 b2 PWL(0 0 10m 0 30m {emf} 80m {emf} 100m 0)
+Rm2 a2 f2 12
+Lm2 f2 f1 2m
+Dua2 a2 vmo BODY
+Dub2 b2 vmo BODY
+Dla2 0 a2 BODY
+Dlb2 0 b2 BODY
+C405o vmo 0 12u Rser=5m
+C406o vmo 0 5.5u Rser=5m
+C407o vmo 0 100n
+Rdivo vmo 0 36.2k
+
+.tran 0 120m 0 10u
+.meas TRAN vm_peak MAX V(vm)
+.meas TRAN vm_peak_nofix MAX V(vmo)
+.meas TRAN i_tvs_peak MAX -I(D402)
+.meas TRAN p_tvs_peak MAX -I(D402)*V(vm)
+.meas TRAN i_motor_peak MAX abs(I(Rm))
+.end

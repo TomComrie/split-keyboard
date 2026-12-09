@@ -1,0 +1,20 @@
+* I2C rise time vs bus capacitance and pull-up value (R1/R2 2.2k main bus, R8/R9 4.7k second bus).
+* Spec (30% to 70% of VDD): 1000 ns at 100 kHz (standard), 300 ns at 400 kHz (fast).
+* Main bus: ~10 devices, traces across a 212 mm board, Qwiic cable and breakouts: about 150-250 pF.
+* Second bus: two STM32s and short traces: about 30-60 pF.
+.include models.lib
+.param bv=12.85 isled=4.3e-19
+.param cb=100p rp=4.7k
+.step param cb list 50p 100p 200p 300p
+* 4.7k: second bus (R8/R9); 2.2k: main bus (R1/R2); 1.8k: main bus with a 10k Qwiic breakout attached
+.step param rp list 4.7k 2.2k 1.8k
+Vdd vdd 0 3.3
+Rpu vdd sda {rp}
+Cbus sda 0 {cb}
+* open-drain driver: pulls low for 5 us, releases (100 kHz)
+Vdrv g 0 PULSE(0 3.3 1u 5n 5n 5u 10u)
+M1 sda g 0 N2N7002
+.tran 0 30u 0 2n
+.meas TRAN t_rise TRIG V(sda) VAL=0.99 RISE=1 TARG V(sda) VAL=2.31 RISE=1
+.meas TRAN v_low MIN V(sda) FROM 2u TO 5u
+.end

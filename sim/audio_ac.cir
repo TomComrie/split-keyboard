@@ -1,0 +1,44 @@
+* Audio frequency response (left half).
+* 1) Headphone amp channel: selector output -> C523 1 uF -> R510 10k -> TPA6138A2 inverting stage
+*    (R511 10k feedback, gain -1), driving 32 ohm headphones. Op-amp modelled as ideal (gain 1e5).
+* 2) Microphone into the PCM2912A (C528 220 nF) and the BM83 (C529 1 uF), and supply noise
+*    on +3V3A reaching the mic line through the R520/C531 filter.
+*    Input impedances are assumptions to verify: PCM2912A VIN ~30 kOhm, BM83 MICP ~10 kOhm.
+Vsrc sel 0 AC 1
+C523 sel inl 1u
+R510 inl nl 10k
+R511 nl hp 10k
+Eamp hp 0 0 nl 1e5
+Rhp hp 0 32
+
+Vsup p3v3a 0 DC 3.3 AC 0
+Vmic micsig 0 DC 0 AC 1
+R520 p3v3a mic_vb 1k
+C531 mic_vb 0 10u
+R517 mic_vb mic_in 2.2k
+* electret: AC signal as a current, through its output resistance
+Rmic mic_in micsig 2.2k
+C528 mic_in pcm_vin 220n
+Rpcm pcm_vin 0 30k
+C529 mic_in bt_micp 1u
+Rbm bt_micp 0 10k
+
+* supply-noise path: same network, AC on the supply only
+Vsup2 s2 0 DC 3.3 AC 1
+R520b s2 vb2 1k
+C531b vb2 0 10u
+R517b vb2 m2 2.2k
+Rmic2 m2 0 2.2k
+C528b m2 pv2 220n
+Rpcm2 pv2 0 30k
+
+.ac dec 50 2 100k
+.meas AC hp_gain_1k FIND mag(V(hp)) AT 1k
+.meas AC hp_f3db WHEN mag(V(hp))=0.7071 RISE=1
+.meas AC pcm_mid FIND mag(V(pcm_vin)) AT 10k
+.meas AC pcm_f3db WHEN mag(V(pcm_vin))=0.7071*pcm_mid RISE=1
+.meas AC bm_mid FIND mag(V(bt_micp)) AT 10k
+.meas AC bm_f3db WHEN mag(V(bt_micp))=0.7071*bm_mid RISE=1
+.meas AC supply_rej_100 FIND mag(V(pv2)) AT 100
+.meas AC supply_rej_1k FIND mag(V(pv2)) AT 1k
+.end

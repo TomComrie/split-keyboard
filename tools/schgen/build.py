@@ -280,19 +280,22 @@ def fader():
         b.flag(n)
 
     b.group("Boost input switch (true off: no leak through L1/D1 and the feedback divider)")
-    b.note("Q1 cuts VSYS to the boost when BOOST_EN is low. R8/C15 slow the turn-on to limit inrush into the output capacitors.")
+    b.note("Q1 cuts VSYS to the boost when BOOST_EN is low. C15 (gate to drain) sets the turn-on slew: about 0.6 A inrush, "
+           "0.4 ms (sim/boost.cir). R9/C17 hold off the MT3608 enable ~4.5 ms so it starts after Q1 is fully on.")
     b.add("Transistor_FET:AO3401A", "Q1", "AO3401A (boost input switch)", SOT23,
           {"G": "BOOST_PG", "S": "VSYS", "D": "BOOST_VIN"})
     b.R("R7", "100k", "VSYS", "BOOST_PG")
-    b.C("C15", "47nF", "VSYS", "BOOST_PG")
+    b.C("C15", "22nF", "BOOST_PG", "BOOST_VIN")
     b.R("R8", "10k", "BOOST_PG", "BOOST_PGD")
     b.add("Transistor_FET:2N7002", "Q2", "2N7002", SOT23, {"G": "BOOST_EN", "S": "GND", "D": "BOOST_PGD"})
 
     b.group("10 V boost (MT3608)")
     b.add("keyboard:MT3608", "U3", "MT3608", "",
-          {"IN": "BOOST_VIN", "GND": "GND", "EN": "BOOST_EN", "SW": "BOOST_SW", "FB": "BOOST_FB", "NC": NC},
+          {"IN": "BOOST_VIN", "GND": "GND", "EN": "BOOST_EN_D", "SW": "BOOST_SW", "FB": "BOOST_FB", "NC": NC},
           LCSC="C84817")
     b.R("R1", "100k", "BOOST_EN", "GND")
+    b.R("R9", "100k", "BOOST_EN", "BOOST_EN_D")
+    b.C("C17", "100nF", "BOOST_EN_D", "GND")
     b.add("Device:L", "L1", "22uH 3A", "Inductor_SMD:L_Bourns_SRN6045TA", {"1": "BOOST_VIN", "2": "BOOST_SW"})
     b.add("Device:D_Schottky", "D1", "SS34", "Diode_SMD:D_SMA", {"A": "BOOST_SW", "K": "+10V"})
     b.R("R2", "34k 1%", "+10V", "BOOST_FB")
@@ -463,7 +466,7 @@ def display():
           {"Pin_1": "+3V3", "Pin_2": "GND", "Pin_3": "I2C_SDA", "Pin_4": "I2C_SCL", "Pin_5": "INT_TOUCH",
            "Pin_6": "TOUCH_RST"})
     b.group("Backlight driver")
-    b.R("R2", "10R (size to panel backlight, 0R if panel limits)", "LED_K_PANEL", "LED_K")
+    b.R("R2", "4.7R (46-70 mA over LED Vf bins, sim/backlight.cir; re-size for the chosen panel)", "LED_K_PANEL", "LED_K")
     b.add("Transistor_FET:AO3400A", "Q1", "AO3400A", SOT23, {"G": "DISP_BL_PWM", "S": "GND", "D": "LED_K"})
     b.R("R1", "100k", "DISP_BL_PWM", "GND")
     b.C("C1", "10uF", "+3V3", "GND", "0805")
@@ -519,8 +522,9 @@ def main(side):
           {"Pin_1": "INT_PROX", "Pin_2": "INT_ACCEL", "Pin_3": "GND"})
     b.add("Switch:SW_Push", "SW_RST", "Reset (reachable through the case)", "Button_Switch_SMD:SW_SPST_PTS810",
           {"1": "NRESET", "2": "GND"})
-    b.R("R1", "4.7k", "+3V3", "I2C_SDA")
-    b.R("R2", "4.7k", "+3V3", "I2C_SCL")
+    # 2.2k: the main bus is long and busy (~150-250 pF); rise time stays under 1 us at 100 kHz (sim/i2c.cir)
+    b.R("R1", "2.2k", "+3V3", "I2C_SDA")
+    b.R("R2", "2.2k", "+3V3", "I2C_SCL")
     b.note("I2C2 (P0.00/P0.01) carries only the fader and audio STM32s, so a stuck sensor bus can't stop the faders and vice versa.")
     b.R("R8", "4.7k", "+3V3", "I2C2_SDA")
     b.R("R9", "4.7k", "+3V3", "I2C2_SCL")
