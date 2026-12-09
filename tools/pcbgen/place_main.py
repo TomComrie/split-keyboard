@@ -294,27 +294,25 @@ def main(side):
     placed.update(no_footprint)
 
     # ---- edge parts on the top side ----
-    # Power switch on the back edge of both halves. USB-C ports: the left half's on its inner edge below the
-    # screen with the headset jacks, the right half's on its back edge.
+    # Back edge of both halves: power switch and the USB-C host port (keyboard to PC, facing the computer).
+    # Passthrough USB-C: the left half's on its inner edge below the screen with the headset jacks,
+    # the right half's beside its host port.
     # Footprint origins and mouths: USB4105 origin at the body centre, mouth at +y, front face 3.73 mm out;
     # PJ-320D mouth at -x, body front 6.4 mm out (the barrel sticks out a further 2 mm, through the case wall).
     tx, ty, tw, th = tab
     put(make("SW201"), tx + 27.5, ty + 4.0, 0, centred=True)
-    placed.add("SW201")
+    # USB-C mouth faces the back edge (the footprint opens towards +y, so turn it 180 degrees)
+    put(make("J201"), tx + 6.0, ty + 4.0, 180, centred=True)
+    placed.update(("SW201", "J201"))
     if side == "left":
         ex = ports[0] + ports[2]                 # inner edge, mm
         y0 = ports[1] + 10.0                     # first port clear of the screen above
-        for ref, dy in (("J201", 0.0), ("J203", 12.5)):
-            put(make(ref), ex + 0.3 - 3.73, y0 + dy, 90)     # mouth faces +x; front 0.3 mm past the edge
-            placed.add(ref)
-        put(make("J502"), ex - 6.4, y0 + 25.5, 180)           # 3.5 mm jack, mouth faces +x
-        put(make("J503"), ex - 4.0, y0 + 37.5, 0, centred=True)   # header to the panel-mount mini-XLR in the case wall
-        placed.update(("J502", "J503"))
+        put(make("J203"), ex + 0.3 - 3.73, y0, 90)            # mouth faces +x; front 0.3 mm past the edge
+        put(make("J502"), ex - 6.4, y0 + 13.0, 180)           # 3.5 mm jack, mouth faces +x
+        put(make("J503"), ex - 4.0, y0 + 25.0, 0, centred=True)   # header to the panel-mount mini-XLR in the case wall
     else:
-        for ref, dx in (("J201", 6.0), ("J203", 17.0)):
-            # USB-C mouth faces the back edge (the footprint opens towards +y, so turn it 180 degrees)
-            put(make(ref), tx + dx, ty + 4.0, 180, centred=True)
-            placed.add(ref)
+        put(make("J203"), tx + 17.0, ty + 4.0, 180, centred=True)
+    placed.update(("J203", "J502", "J503") if side == "left" else ("J203",))
 
     # ---- everything else: shelf-packed on the underside, each block in its own zone(s) ----
     zones = {
@@ -327,8 +325,8 @@ def main(side):
         "io":     krect(8.25, 4.72, 1.6, 1.53),    # inner edge, below the screen: beside the ports, clear of the thumb sockets
     }
     cursor = {z: [r[0], r[1], 0.0] for z, r in zones.items()}   # x, y, row height
-    if side == "left":   # USB and audio parts next to their ports on the inner edge
-        order = {0: ["screen", "core", "gap"], 2: ["io", "tab", "fader", "core", "screen"], 3: ["core", "screen"],
+    if side == "left":   # host USB and power parts at the back tab; passthrough and audio parts by the inner-edge ports
+        order = {0: ["screen", "core", "gap"], 2: ["tab", "io", "fader", "core", "screen"], 3: ["core", "screen"],
                  4: ["fader", "tab"], 5: ["io", "screen", "fader", "outer", "tab"], 6: ["screen", "core"], 7: ["screen"]}
     else:
         order = {0: ["screen", "core", "gap"], 2: ["tab", "fader", "core", "io"], 3: ["core", "screen"],
@@ -366,6 +364,8 @@ def main(side):
     zone_of = {}
     for ref in seq:
         zlist = ["gap"] if ref in ("BZ1", "J_LRA") else order.get(block_of(ref), ["screen"])
+        if side == "left" and ref in ("U206", "U207", "R225", "C229", "C230", "C231"):
+            zlist = ["io"] + zlist   # passthrough controller and its ESD beside the inner-edge passthrough port
         if owner.get(ref) in zone_of:   # same zone as its IC first
             zlist = [zone_of[owner[ref]]] + [z for z in zlist if z != zone_of[owner[ref]]]
         fp = make(ref)

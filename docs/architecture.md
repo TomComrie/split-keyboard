@@ -7,10 +7,10 @@ The design started modular (separate power, core, fader, audio, display and togg
 | Block | Part numbers | On | Where on the board |
 |---|---|---|---|
 | Keys, LEDs, matrix, expander, haptics, buzzer, Hall sensor | below 100 | Both | Keys across the board; small parts under the screen and in the gap below the Z-B row |
-| Power/USB: USB-C host and passthrough, hub, charger, fuel gauge, 3.3 V regulator, LED rail | 200s | Both | Left: USB-C ports on the inner edge below the screen, USB parts beside them underneath; power switch and battery connector on the back-edge tab. Right: ports and switch on the back-edge tab |
+| Power/USB: USB-C host and passthrough, hub, charger, fuel gauge, 3.3 V regulator, LED rail | 200s | Both | Back-edge tab on both halves: USB-C to the computer, power switch, battery connector, hub and charger. Passthrough USB-C: left half on the inner edge below the screen (its controller and ESD beside it), right half on the back-edge tab |
 | Core: nRF52840 module, SWD, reset | 300s | Both | Inner edge above the screen (antenna at the board edge) |
 | Faders: 2 x motorized fader, STM32G031, motor driver, 10 V boost, touch sense | 400s | Both | Faders on top of the back band; electronics underneath |
-| Audio: BM83 Bluetooth audio, PCM2912A USB audio, selector, headphone amp, jacks | 500s | Left | Jacks on the inner edge with the USB-C ports; BM83 at the outer edge (its antenna well away from the nRF52840's), other parts under the screen and fader band |
+| Audio: BM83 Bluetooth audio, PCM2912A USB audio, selector, headphone amp, jacks | 500s | Left | Jacks on the inner edge with the passthrough USB-C; BM83 at the outer edge (its antenna well away from the nRF52840's), other parts under the screen and fader band |
 | Display: panel and touch FPC sockets, backlight driver | 600s | Both | Under the screen |
 | Toggles: 4 sub-miniature toggles | 700s | Left | Outer strip |
 

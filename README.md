@@ -21,8 +21,8 @@ A wireless, split, column-staggered mechanical keyboard with motorized faders, t
 | Thumb keys | `\`, Lower, Space (15 deg), Del (30 deg) | Raise, Enter, Backspace (15 deg), Space (30 deg) |
 | Thumb knob | EC11 encoder with push, short shaft | EC11 encoder with push, short shaft |
 | Screen | 2.4" portrait IPS touchscreen | 2.4" portrait IPS touchscreen |
-| Back edge | 2 motorized 60 mm faders, side by side; power switch | 2 motorized 60 mm faders, side by side; power switch, USB-C host and passthrough |
-| Inner edge, below the screen | USB-C host and passthrough, 3.5 mm TRRS, mini-XLR | (same outline, no ports) |
+| Back edge | 2 motorized 60 mm faders, side by side; power switch, USB-C to the computer | 2 motorized 60 mm faders, side by side; power switch, USB-C to the computer and USB-C passthrough |
+| Inner edge, below the screen | USB-C passthrough (for other USB devices), 3.5 mm TRRS, mini-XLR | (same outline, no ports) |
 
 Keys not given a physical position (AltGr, Menu, Scroll Lock, Pause, right Ctrl, media, Bluetooth profile, RGB and bootloader controls) go on firmware layers.
 
