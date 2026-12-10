@@ -4,6 +4,23 @@ A wireless, split, column-staggered mechanical keyboard with motorized faders, t
 
 ![Layout](docs/layout.svg)
 
+## Routed boards
+
+First autorouted pass of both halves: two-layer, with GND pours on both sides. The routing still needs a manual clean-up pass before ordering (see [Status](#status)).
+
+| | Left half | Right half |
+|---|---|---|
+| Top | ![Left top](docs/renders/main-left-top.png) | ![Right top](docs/renders/main-right-top.png) |
+| Bottom | ![Left bottom](docs/renders/main-left-bottom.png) | ![Right bottom](docs/renders/main-right-bottom.png) |
+| 3D | ![Left 3D](docs/renders/main-left-iso.png) | ![Right 3D](docs/renders/main-right-iso.png) |
+
+| | Left | Right |
+|---|---|---|
+| Footprints | 400 | 348 |
+| Tracks and vias | 7164 | 5219 |
+| Connections left to route by hand | 30 | 23 |
+| Schematic parity | clean | clean |
+
 ## Specification
 
 ### Layout
@@ -174,3 +191,10 @@ powershell -ExecutionPolicy Bypass -File tools/render-layout.ps1
 ## Status
 
 Schematics, placement and a first autorouted layout for both halves. Next: review and clean up the routing, then samples and bench tests (fader, panel, battery current) before ordering boards.
+
+Known layout issues from DRC:
+
+- Right half: the touch FPC socket J603 overlaps the SWD header J301. One of them has to move, and that area needs re-routing.
+- Both halves: a few short neck-downs below 0.2 mm where the router entered pads (0.12-0.19 mm; within fab limits, but should be widened).
+- Some GND pads have starved thermal reliefs (fewer than two spokes); add spokes or vias.
+- Power tracks are at the 0.4 mm class width; the boost, motor and battery paths should be widened by hand.
